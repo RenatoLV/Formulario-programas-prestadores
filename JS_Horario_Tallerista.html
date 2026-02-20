@@ -1,0 +1,278 @@
+<script>
+horarioManager.tallerista = {
+  get container() { return document.getElementById('modalTalleristaContainer'); },
+  get check247Tallerista() { return document.getElementById('checkTallerista247'); },
+  get inputHorasTallerista() { return document.getElementById('inputTalleristaHoras'); },
+  get optionsContainer() { return document.getElementById('talleristaGlobalOptions'); },
+  get filasContainer() { return document.getElementById('modalTalleristaFilasContainer'); },
+  
+  get subtypeSelect() { return document.getElementById('talleristaSubtypeSelect'); },
+  get addBtnContainer() { 
+      const btn = this.container.querySelector('button[onclick*="agregarFila"]'); 
+      return btn ? btn.parentElement : null;
+  },
+
+  gestionarVisibilidad: function() {
+      // 1. REORDENAMIENTO DE CONTENEDORES
+      const varContainer = document.getElementById('modalVariableContainer');
+      if (varContainer && this.container && this.container.parentNode === varContainer.parentNode) {
+          varContainer.parentNode.insertBefore(this.container, varContainer);
+      }
+
+      this.container.style.display = 'block';
+      
+      // 2. INYECCIÓN DEL SELECTOR
+      if (!this.subtypeSelect) {
+          const selectorHTML = `
+            <div class="form-group" id="talleristaSelectorContainer" style="margin-bottom: 20px; border-bottom: 2px solid #eee; padding-bottom: 15px;">
+              <label style="color: #005A9C; font-weight:bold;">TIPO DE MONITOR / TALLERISTA</label>
+              <select id="talleristaSubtypeSelect" class="form-control" onchange="horarioManager.tallerista.onSubtypeChange()">
+                <option value="GENERICO">Genérico (Detallar actividades)</option>
+                <option value="CAMPEONES">Campeones para Coquimbo</option>
+                <option value="BANDA">Banda Los Menas</option>
+              </select>
+            </div>
+          `;
+          this.container.insertAdjacentHTML('afterbegin', selectorHTML);
+      }
+
+      // 3. INYECCIÓN CHECKBOX 24/7 + INPUT HORAS
+      if (!this.optionsContainer) {
+          const optionsHTML = `
+            <div id="talleristaGlobalOptions" class="form-group" style="margin-top: 15px; padding: 10px; background-color: #f1f8e9; border: 1px solid #c5e1a5; border-radius: 8px;">
+              <div style="display: flex; align-items: center; margin-bottom: 10px;">
+                 <input type="checkbox" id="checkTallerista247" onchange="horarioManager.tallerista.onCheck247Change()" style="transform: scale(1.3); margin-right: 10px;">
+                 <label for="checkTallerista247" style="margin: 0; font-weight: bold; cursor: pointer; color: #33691e;">
+                    DISPONIBILIDAD 24/7 (Ocultar Todo)
+                 </label>
+              </div>
+              <div id="containerTalleristaHoras" style="display: none; margin-left: 28px;">
+                 <label style="font-size: 0.9rem;">Ingrese Total de Horas Semanales:</label>
+                 <input type="number" id="inputTalleristaHoras" class="form-control" placeholder="Ej: 14" style="width: 100px; display: inline-block;" oninput="horarioManager.actualizarResumen()">
+                 <span style="font-size: 0.9rem;">Hrs.</span>
+              </div>
+            </div>
+          `;
+          this.container.insertAdjacentHTML('beforeend', optionsHTML);
+      }
+      
+      this.onSubtypeChange();
+  },
+
+  onCheck247Change: function() {
+      const isChecked = this.check247Tallerista && this.check247Tallerista.checked;
+      const horasContainer = document.getElementById('containerTalleristaHoras');
+      
+      // 1. Mostrar/Ocultar input de horas
+      if (horasContainer) horasContainer.style.display = isChecked ? 'block' : 'none';
+
+      // 2. OCULTAR PARTE DE ARRIBA (ACTIVIDADES)
+      if (this.filasContainer) this.filasContainer.style.display = isChecked ? 'none' : 'block';
+      if (this.addBtnContainer) this.addBtnContainer.style.display = isChecked ? 'none' : 'block';
+
+      // 3. OCULTAR PARTE DE ABAJO (BLOQUES HORARIOS)
+      const bloquesDiv = document.getElementById('modalBloquesContainer');
+      const btnAgregar = document.getElementById('btnAgregarTramo');
+      
+      if (bloquesDiv) bloquesDiv.style.display = isChecked ? 'none' : 'block';
+      if (btnAgregar) btnAgregar.style.display = isChecked ? 'none' : 'inline-block';
+
+      horarioManager.actualizarResumen();
+  },
+
+  onSubtypeChange: function() {
+      const tipo = this.subtypeSelect ? this.subtypeSelect.value : 'GENERICO';
+      const esGenerico = (tipo === 'GENERICO');
+
+      // Restaurar visibilidad base
+      if (this.filasContainer) this.filasContainer.style.display = esGenerico ? 'block' : 'none';
+      if (this.addBtnContainer) this.addBtnContainer.style.display = esGenerico ? 'block' : 'none';
+
+      if (horarioManager.ui.variableContainer) {
+          horarioManager.ui.variableContainer.style.display = esGenerico ? 'block' : 'none';
+      }
+      
+      // Ocultar checks parciales
+      const checks = [document.getElementById('checkFestivosContainer'), document.getElementById('checkMaxDiasContainer')];
+      checks.forEach(el => { if(el) el.style.display = 'none'; });
+
+      if (horarioManager.ui.check247Container) {
+          horarioManager.ui.check247Container.style.display = 'none'; 
+      }
+
+      // Si cambiamos de tipo, reseteamos el check 24/7 para evitar inconsistencias
+      if (this.check247Tallerista) {
+           this.check247Tallerista.checked = false;
+           this.onCheck247Change(); // Esto restaura la visibilidad correcta
+      }
+
+      if (esGenerico) {
+          this.actualizarGridsDeMeses();
+      }
+
+      horarioManager.actualizarResumen();
+  },
+
+  generarResumen: function() {
+      const tipo = this.subtypeSelect ? this.subtypeSelect.value : 'GENERICO';
+
+      // --- CASO 1: CHECKBOX 24/7 ACTIVADO (PRIORIDAD MÁXIMA) ---
+      if (this.check247Tallerista && this.check247Tallerista.checked) {
+          const horas = this.inputHorasTallerista ? this.inputHorasTallerista.value : '0';
+          // Formato exacto solicitado
+          return `TOTAL SEMANAL ${horas}HRS: DISPONIBILIDAD 24/7 NO QUEDANDO SUJETO A HORARIO ESTABLECIDO SIN PERJUICIO DE ESTO, EL CUMPLIMIENTO DE SU FUNCIÓN SERA DE ACUERDO A PLANIFICACIÓN SEMANAL ENVIADA POR EL SUPERVISOR DEL PROGRAMA, QUIEN VELARÁ POR EL CUMPLIMIENTO DE LAS FUNCIONES ESTABLECIDAS.`;
+      }
+
+      // --- CASO 2: LÓGICA NORMAL ---
+      if (tipo === 'CAMPEONES') return "TOTAL MENSUAL: 60 hrs (Máximo)";
+      if (tipo === 'BANDA') return "TOTAL MENSUAL: 50 Tocatas (Máximo)";
+
+      let lineasTaller = [];
+      let totalAct = 0, totalReun = 0;
+      
+      this.filasContainer.querySelectorAll('.tallerista-fila-item').forEach(f => {
+          const nAct = parseInt(f.querySelector('.input-actividades').value) || 0;
+          const desc = f.querySelector('.input-descripcion').value || 'Sin descripción';
+          const nReu = parseInt(f.querySelector('.input-reuniones').value) || 0;
+          const tipoPeriodo = f.querySelector('.select-periodo-tipo').value;
+          
+          totalAct += nAct; totalReun += nReu;
+          
+          let det = '';
+          if (tipoPeriodo === 'POR PERIODO') {
+              const i = f.querySelector('.input-periodo-inicio').value;
+              const fn = f.querySelector('.input-periodo-fin').value;
+              det = (i && fn) ? `(Período: ${i} al ${fn})` : '(Período no definido)';
+          } else {
+              const meses = $(f).find('.tallerista-months').val();
+              det = (meses && meses.length) ? `(Meses: ${meses.map(m=>m.substr(0,3)).join(',')})` : '(Meses no sel.)';
+          }
+          lineasTaller.push(`- ${nAct} Activ. (${desc}) y ${nReu} Reun. ${det}`);
+      });
+
+      let resumen = `TOTAL: ${totalAct} Actividades y ${totalReun} Reuniones`;
+      if (lineasTaller.length) resumen += '\n' + lineasTaller.join('\n');
+
+      // Agregar bloques horarios si existen
+      if (horarioManager.generarResumenBloques) {
+          const bloquesTxt = horarioManager.generarResumenBloques(''); 
+          if(bloquesTxt) resumen += '\n---\n' + bloquesTxt;
+      }
+
+      return resumen;
+  },
+
+  cargarHorario: function(str) {
+      if (!this.subtypeSelect) this.gestionarVisibilidad(); 
+
+      // Detección de texto 24/7
+      if (str.includes('DISPONIBILIDAD 24/7') && str.includes('TOTAL SEMANAL')) {
+          this.subtypeSelect.value = 'GENERICO';
+          this.check247Tallerista.checked = true;
+          
+          // Intentar extraer las horas del string "TOTAL SEMANAL 14HRS: ..."
+          const matchHoras = str.match(/TOTAL SEMANAL\s+(\d+)HRS:/i);
+          if (matchHoras && this.inputHorasTallerista) {
+              this.inputHorasTallerista.value = matchHoras[1];
+          }
+          this.onCheck247Change(); // Esto ocultará todo lo demás
+          return;
+      }
+
+      if (str.trim() === "TOTAL MENSUAL: 60 hrs (Máximo)") {
+          this.subtypeSelect.value = 'CAMPEONES';
+      } else if (str.trim() === "TOTAL MENSUAL: 50 Tocatas (Máximo)") {
+          this.subtypeSelect.value = 'BANDA';
+      } else {
+          this.subtypeSelect.value = 'GENERICO';
+          const partes = str.split('\n---\n');
+          if (partes[1] && horarioManager.cargarHorarioBloques) {
+              horarioManager.cargarHorarioBloques(partes[1], 'TALLERISTA O MONITOR');
+          }
+      }
+      this.onSubtypeChange();
+  },
+
+  agregarFila: function() {
+      const tpl = document.getElementById('template-fila-tallerista');
+      const clone = tpl.content.cloneNode(true);
+      const row = clone.querySelector('.tallerista-fila-item');
+      
+      const mainStart = document.getElementById('programDurationStart').value;
+      const mainEnd = document.getElementById('programDurationEnd').value;
+      const iStart = row.querySelector('.input-periodo-inicio');
+      const iEnd = row.querySelector('.input-periodo-fin');
+      
+      if(mainStart) { iStart.min = mainStart; iEnd.min = mainStart; }
+      if(mainEnd) { iStart.max = mainEnd; iEnd.max = mainEnd; }
+      
+      const select = row.querySelector('.tallerista-months');
+      const grid = row.querySelector('.month-picker-grid');
+      
+      if(typeof availableProgramMonths !== 'undefined') {
+          availableProgramMonths.forEach(m => {
+              const opt = new Option(m, m);
+              select.add(opt);
+              const btn = document.createElement('div');
+              btn.className = 'month-picker-button';
+              btn.textContent = m;
+              btn.dataset.value = m;
+              btn.onclick = () => {
+                  btn.classList.toggle('selected');
+                  opt.selected = btn.classList.contains('selected');
+                  $(select).trigger('change');
+                  horarioManager.actualizarResumen();
+              };
+              grid.appendChild(btn);
+          });
+      }
+      this.filasContainer.appendChild(clone);
+  },
+
+  actualizarGridsDeMeses: function() {
+      this.filasContainer.querySelectorAll('.tallerista-fila-item').forEach(fila => {
+          const select = fila.querySelector('.tallerista-months');
+          const grid = fila.querySelector('.month-picker-grid');
+          const selectedValues = $(select).val() || [];
+          select.innerHTML = '';
+          grid.innerHTML = '';
+          if (typeof availableProgramMonths !== 'undefined') {
+              availableProgramMonths.forEach(m => {
+                  const isSelected = selectedValues.includes(m);
+                  const opt = new Option(m, m, isSelected, isSelected);
+                  select.add(opt);
+                  const btn = document.createElement('div');
+                  btn.className = 'month-picker-button';
+                  if (isSelected) btn.classList.add('selected');
+                  btn.textContent = m;
+                  btn.dataset.value = m;
+                  btn.onclick = () => {
+                      btn.classList.toggle('selected');
+                      opt.selected = btn.classList.contains('selected');
+                      $(select).trigger('change');
+                      horarioManager.actualizarResumen();
+                  };
+                  grid.appendChild(btn);
+              });
+          }
+      });
+  },
+
+  gestionarVisibilidadPeriodo: function(select) {
+      const row = select.closest('.tallerista-fila-item');
+      const esMensual = select.value === 'MENSUAL';
+      
+      const divFechas = row.querySelector('.periodo-fechas');
+      const divMeses = row.querySelector('.periodo-meses');
+
+      // CORRECCIÓN CSS: Usamos setProperty con 'important'
+      if (esMensual) {
+          divFechas.style.setProperty('display', 'none', 'important');
+          divMeses.style.display = 'block';
+      } else {
+          divFechas.style.setProperty('display', 'flex', 'important');
+          divMeses.style.display = 'none';
+      }
+  }
+};
+</script>

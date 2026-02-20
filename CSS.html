@@ -1,0 +1,1016 @@
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+  /* =========================================
+     1. VARIABLES GLOBALES
+     ========================================= */
+  :root {
+    /* Paleta de Colores */
+    --color-primary-dark: #0A2B5E;
+    --color-primary-main: #005A9C;
+    --color-primary-light: #70A5D3;
+    --color-background-light: #F8F9FA;
+    --color-background-white: #FFFFFF;
+    --color-border: #E1E5E9;
+    --color-text-primary: #334155;
+    --color-text-secondary: #94A3B8;
+    --color-text-white: #FFFFFF;
+    --color-danger: #D93B3B;
+    --color-warning: #F59E0B;
+    
+    /* Tipografía */
+    --font-family-base: 'Inter', sans-serif;
+    
+    /* Bordes y Sombras */
+    --border-radius-sm: 6px;
+    --border-radius-md: 8px;
+    --border-radius-lg: 12px;
+    --shadow-sm: 0 2px 5px rgba(0, 0, 0, 0.1);
+    --shadow-md: 0 10px 30px rgba(10, 43, 94, 0.15);
+    --shadow-lg: 0 8px 20px rgba(0, 90, 156, 0.25);
+    
+    /* Transiciones */
+    --transition-fast: all 0.25s ease-in-out;
+  }
+
+  /* =========================================
+     2. RESET Y BASES
+     ========================================= */
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--font-family-base);
+    background: linear-gradient(to bottom, var(--color-primary-dark), var(--color-primary-main));
+    min-height: 100vh;
+    position: relative;
+    overflow-x: hidden;
+    color: var(--color-text-primary);
+    font-size: 17px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* =========================================
+     3. ESTADOS GLOBALES (Accesibilidad y Validación)
+     ========================================= */
+  :where(.btn, input[type="radio"], input[type="checkbox"], .month-picker-button, .btn-icon, .btn-remove-row, .area-item):focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 4px rgba(0, 90, 156, 0.3);
+    border-radius: var(--border-radius-sm);
+  }
+
+  :where(button, .btn):disabled {
+    background: var(--color-text-secondary);
+    color: #f8f9fa;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+    opacity: 0.7;
+  }
+
+  :where(input, select, textarea):invalid:not(:placeholder-shown) {
+    border-color: var(--color-danger) !important;
+    background-color: #fff8f8;
+  }
+
+  /* =========================================
+     4. ANIMACIÓN FONDO (OCEAN)
+     ========================================= */
+  .ocean {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    overflow: hidden;
+  }
+
+  .wave {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 200%;
+    height: 100px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 120'%3E%3Cpath d='M0,60 C300,120 600,0 900,60 C1050,90 1200,30 1200,60 L1200,120 L0,120 Z' fill='%23ffffff' fill-opacity='0.1'/%3E%3C/svg%3E") repeat-x;
+    animation: wave 15s linear infinite;
+  }
+
+  .wave:nth-child(2) { animation-delay: -5s; opacity: 0.5; height: 80px; }
+  .wave:nth-child(3) { animation-delay: -2s; opacity: 0.3; height: 60px; }
+
+  @keyframes wave {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+
+  /* =========================================
+     5. LAYOUT PRINCIPAL
+     ========================================= */
+  .container {
+    max-width: 1400px;
+    margin: 40px auto;
+    padding: 20px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .form-container {
+    background-color: var(--color-background-light);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius-lg);
+    box-shadow: var(--shadow-md);
+    backdrop-filter: blur(10px);
+    padding: 40px 50px;
+  }
+
+  .header {
+    text-align: center;
+    margin-bottom: 40px;
+    padding-bottom: 20px;
+    border-bottom: 2px solid var(--color-primary-light);
+  }
+
+  .municipality {
+    color: var(--color-primary-main);
+    font-size: 18px;
+    font-weight: 600;
+  }
+
+  .section-title {
+    background: linear-gradient(90deg, var(--color-primary-main), var(--color-primary-dark));
+    color: var(--color-text-white);
+    font-weight: 600;
+    padding: 16px 24px;
+    border-left: 5px solid var(--color-primary-light);
+    border-radius: var(--border-radius-md);
+    margin-top: 50px;
+    margin-bottom: 35px;
+    font-size: 1.5rem;
+  }
+
+  /* =========================================
+     6. FORMULARIOS E INPUTS
+     ========================================= */
+  .form-row { display: flex; gap: 25px; margin-bottom: 20px; }
+  .form-group { flex: 1; margin-bottom: 20px; }
+
+  label {
+    display: block;
+    color: var(--color-primary-dark);
+    font-weight: 600;
+    margin-bottom: 10px;
+    font-size: 1.1rem;
+  }
+  label .required { color: var(--color-danger); margin-left: 4px; }
+
+  input:where([type="text"], [type="email"], [type="number"], [type="date"], [type="time"]), select, textarea {
+    width: 100%;
+    padding: 16px;
+    border: 2px solid var(--color-border);
+    border-radius: 10px;
+    background-color: var(--color-background-white);
+    font-size: 1.1rem;
+    font-family: var(--font-family-base);
+    color: var(--color-text-primary);
+    transition: var(--transition-fast);
+  }
+
+  input:focus, select:focus, textarea:focus {
+    border: 2px solid var(--color-primary-main);
+    box-shadow: 0 0 0 4px rgba(0, 90, 156, 0.2);
+    outline: none;
+  }
+  
+  textarea { resize: vertical; min-height: 120px; }
+
+  /* Select2 Custom Styles */
+  .select2-container .select2-selection--single {
+    height: auto !important;
+    padding: 16px !important;
+    font-size: 1.1rem !important;
+    border: 2px solid var(--color-border) !important;
+    border-radius: 10px !important;
+  }
+  .select2-container--default .select2-selection--single .select2-selection__rendered {
+    line-height: normal !important;
+    padding-left: 0 !important;
+    color: var(--color-text-primary) !important;
+  }
+  .select2-container--default .select2-selection--single .select2-selection__arrow {
+    height: 100% !important;
+    top: 50% !important;
+    transform: translateY(-50%) scale(1.2) !important;
+    right: 15px !important;
+  }
+  .select2-container--open .select2-selection--single, 
+  .select2-container.select2-container--focus .select2-selection--single {
+    border: 2px solid var(--color-primary-main) !important;
+    box-shadow: 0 0 0 4px rgba(0, 90, 156, 0.2) !important;
+  }
+
+  /* Area Gestión Radios */
+  .area-gestion {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 15px;
+  }
+  
+  .area-item {
+    border: 2px solid var(--color-border);
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: var(--transition-fast);
+    cursor: pointer;
+    position: relative; /* Necesario para el tooltip */
+  }
+  .area-item:has(input[type="radio"]:checked) {
+    border-color: var(--color-primary-main);
+    background-color: rgba(0, 90, 156, 0.05);
+  }
+  .area-item input[type="radio"] { transform: scale(1.5); accent-color: var(--color-primary-main); }
+  .area-item label { margin: 0; cursor: pointer; }
+
+  /* === INFO ICON SMALL (TOOLTIP TRIGGER) === */
+  .info-icon-small {
+    width: 20px;
+    height: 20px;
+    background-color: #e0e0e0;
+    color: #666;
+    border-radius: 50%;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    margin-left: auto; /* Empuja el ícono a la derecha */
+    flex-shrink: 0;
+  }
+
+  /* === TOOLTIP STYLES (AREA GESTION) === */
+  .area-item:hover::after {
+    content: attr(data-description); /* Toma el texto del atributo data-description */
+    position: absolute;
+    bottom: 100%; /* Aparece arriba del elemento */
+    left: 50%;
+    transform: translateX(-50%);
+    background-color: #333;
+    color: #fff;
+    padding: 12px;
+    border-radius: 8px;
+    width: 300px; /* Ancho fijo para el texto */
+    font-size: 0.9rem;
+    font-weight: normal;
+    text-align: center;
+    z-index: 100;
+    pointer-events: none;
+    white-space: normal;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    margin-bottom: 10px; /* Separación */
+    opacity: 0;
+    animation: fadeInTooltip 0.3s forwards;
+  }
+
+  /* Triangulito del tooltip */
+  .area-item:hover::before {
+    content: '';
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border-width: 6px;
+    border-style: solid;
+    border-color: #333 transparent transparent transparent;
+    margin-bottom: -2px; /* Ajuste fino */
+    opacity: 0;
+    animation: fadeInTooltip 0.3s forwards;
+  }
+
+  @keyframes fadeInTooltip {
+    to { opacity: 1; }
+  }
+
+  .checkbox-container { display: flex; align-items: center; gap: 5px; }
+  .checkbox-container input[type="checkbox"] { width: auto; margin-right: 10px; transform: scale(1.3); }
+  .checkbox-container label { margin: 0; font-weight: normal; font-size: 1rem; cursor: pointer; }
+
+  /* =========================================
+     7. TABLAS DE RECURSOS
+     ========================================= */
+  .table-container {
+    overflow-x: auto;
+    margin-top: 20px;
+    border-radius: var(--border-radius-md);
+    box-shadow: var(--shadow-sm);
+    border: 1px solid #0A2B5E; /* Borde azul oscuro */
+  }
+
+  .resources-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+    min-width: 1000px; /* Asegura que no se rompa en pantallas pequeñas */
+  }
+
+  /* Encabezados estilo Imagen */
+  .resources-table th {
+    background-color: #0A2B5E; /* Azul oscuro exacto */
+    color: #ffffff;
+    font-weight: 700;
+    padding: 10px 5px; /* Padding vertical reducido */
+    text-align: center;
+    font-size: 0.85rem; /* Letra un poco más chica para que entre todo */
+    text-transform: uppercase;
+    border-right: 1px solid rgba(255,255,255,0.1);
+    vertical-align: middle;
+  }
+  .resources-table td {
+    padding: 6px; /* Poco espacio en blanco */
+    border: 1px solid #e1e5e9;
+    text-align: center;
+    vertical-align: middle;
+  }
+  .resources-table input, 
+  .resources-table select {
+    width: 100%;
+    padding: 6px 10px;
+    border: 1px solid #ced4da;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    background-color: #fff;
+    height: 36px; /* Altura fija para inputs de una línea */
+    transition: border-color 0.15s ease-in-out;
+  }
+  .resources-table textarea {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid #ced4da;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    background-color: #fff;
+    font-family: var(--font-family-base);
+    transition: border-color 0.15s ease-in-out;
+
+    /* --- ESTAS SON LAS LÍNEAS CLAVE PARA QUE FUNCIONE COMO EN LA FOTO --- */
+    height: auto;        /* Deja que la altura sea flexible */
+    min-height: 80px;    /* Altura inicial más grande (como en tu imagen) */
+    resize: vertical;    /* Habilita el triangulo en la esquina para estirar */
+  }
+
+  .resources-table input:focus, 
+  .resources-table select:focus, 
+  .resources-table textarea:focus {
+    border-color: #005A9C;
+    box-shadow: 0 0 0 2px rgba(0, 90, 156, 0.15);
+    outline: 0;
+  }
+  .run-cell-container {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .icon-cell-content {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+
+  .btn-icon {
+    font-size: 1.4rem;
+    padding: 0;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #ced4da;
+    border-radius: 4px;
+    background: #f8f9fa;
+  }
+  .btn-icon:hover {
+    background: #e2e6ea;
+    transform: none; /* Quitar el zoom exagerado */
+  }
+
+  /* Filas alternas sutiles */
+  .resources-table tbody tr:nth-child(4n-1), 
+  .resources-table tbody tr:nth-child(4n) { 
+    /* Alterna cada grupo de 2 filas (Datos + Función) */
+    background-color: rgba(248, 249, 250, 0.5);
+  }
+
+  /* Totales al pie */
+  .resources-table tfoot td {
+    background-color: #0A2B5E;
+    color: white;
+    padding: 10px;
+    font-weight: bold;
+  }
+  .resources-table tfoot input {
+    background: rgba(255,255,255,0.9);
+    border: none;
+    font-weight: bold;
+    color: #000;
+  }
+  .resources-table .last-data-row td {
+    /* Borde inferior azul oscuro para separar registros */
+    border-bottom: 2px solid #0A2B5E !important; 
+  }
+  /* =========================================
+     8. BOTONES
+     ========================================= */
+  .btn {
+    border: none;
+    cursor: pointer;
+    font-weight: 600;
+    padding: 16px 30px;
+    border-radius: 10px;
+    transition: var(--transition-fast);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 1.1rem;
+  }
+  .btn-primary { background-color: var(--color-primary-main); color: var(--color-text-white); }
+  .btn-primary:hover { background-color: var(--color-primary-dark); transform: translateY(-2px); }
+  .btn-secondary { background: transparent; border: 2px solid var(--color-text-primary); color: var(--color-text-primary); }
+  .btn-secondary:hover { background-color: var(--color-text-primary); color: var(--color-text-white); }
+  
+  .btn-submit {
+    background: linear-gradient(to right, #28a745, #20c997);
+    color: var(--color-text-white);
+    font-size: 1.3rem;
+    padding: 18px 40px;
+  }
+  .btn-submit:hover { box-shadow: var(--shadow-lg); transform: translateY(-2px); }
+
+  .btn-icon {
+    background: transparent;
+    padding: 8px;
+    font-size: 2.2rem;
+    line-height: 1;
+    color: var(--color-primary-main);
+    transition: var(--transition-fast);
+  }
+  .btn-icon:hover { transform: scale(1.15); color: var(--color-primary-dark); }
+  .btn-icon[title="Eliminar Actividad"]:hover { color: var(--color-danger); }
+
+  .btn-remove-row {
+    background-color: transparent;
+    color: #dc3545;
+    border: 1px solid #dc3545;
+    border-radius: 4px;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 14px;
+    transition: all 0.2s;
+    padding: 0;
+    flex-shrink: 0; /* Que no se aplaste */
+  }
+  .btn-remove-row:hover {
+    background-color: #dc3545;
+    color: white;
+  }
+
+  /* =========================================
+     9. MODALES Y OVERLAYS
+     ========================================= */
+  .phase2-container, .modal-overlay, #successOverlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+    background-color: rgba(10, 43, 94, 0.75);
+    backdrop-filter: blur(5px);
+    padding: 20px;
+    overflow-y: auto;
+  }
+  #successOverlay { z-index: 2000; }
+
+  .phase2-content, .modal-dialog, .success-content {
+    background-color: var(--color-background-white);
+    border-radius: var(--border-radius-lg);
+    box-shadow: var(--shadow-md);
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  
+  .phase2-content { padding: 30px 40px; max-width: 600px; text-align: center; border-top: 5px solid var(--color-warning); }
+  .modal-dialog { padding: 30px; max-width: 800px; border-top: 5px solid var(--color-primary-main); }
+  .success-content { padding: 40px; max-width: 500px; text-align: center; }
+
+  /* Estilos dentro de modales */
+  .phase2-title { color: var(--color-primary-dark); font-size: 1.8rem; font-weight: 700; margin-bottom: 15px; }
+  .success-title { font-size: 2rem; font-weight: bold; color: #1e3c72; margin: 15px 0; }
+  .modal-dialog h2 { font-size: 1.8rem; color: var(--color-primary-dark); border-bottom: 2px solid var(--color-primary-light); padding-bottom: 15px; margin-bottom: 25px; }
+  
+  /* =========================================
+     10. COMPONENTES DE UI Y TEMPLATES
+     ========================================= */
+  
+  /* Month Picker Grid */
+  .month-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 8px;
+    padding: 10px;
+    background-color: #f8f9fa;
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius-md);
+    max-height: 200px;
+    overflow-y: auto;
+  }
+  .month-picker-button {
+    padding: 14px 8px;
+    border: 2px solid var(--color-primary-light);
+    border-radius: var(--border-radius-md);
+    color: var(--color-primary-main);
+    background-color: #FFFFFF;
+    cursor: pointer;
+    font-weight: 600;
+    text-align: center;
+    user-select: none;
+    transition: var(--transition-fast);
+  }
+  .month-picker-button:hover { background-color: #f1f8fe; border-color: var(--color-primary-main); }
+  .month-picker-button.selected {
+    background-color: var(--color-primary-main);
+    color: var(--color-text-white);
+    border-color: var(--color-primary-dark);
+  }
+
+  /* Tooltips */
+  .info-tooltip-container { position: relative; display: inline-block; }
+  .info-icon {
+    width: 26px; height: 26px;
+    background-color: var(--color-primary-main);
+    color: white;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  .tooltip-text {
+    visibility: hidden; opacity: 0;
+    width: 280px;
+    background-color: var(--color-text-primary);
+    color: white;
+    text-align: center;
+    border-radius: var(--border-radius-md);
+    padding: 12px;
+    position: absolute;
+    bottom: 120%; left: 50%; transform: translateX(-50%);
+    transition: opacity 0.3s;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .info-tooltip-container:hover .tooltip-text { visibility: visible; opacity: 1; }
+
+  /* Loader Simple */
+  .loader {
+    border: 4px solid #f3f3f3;
+    border-top: 4px solid var(--color-primary-main);
+    border-radius: 50%;
+    width: 24px; height: 24px;
+    animation: spin 1s linear infinite;
+    display: none;
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+  }
+  @keyframes spin { 0% { transform: translate(-50%, -50%) rotate(0deg); } 100% { transform: translate(-50%, -50%) rotate(360deg); } }
+
+  /* Bloques Horario Template */
+  .bloque-horario-item {
+    display: grid;
+    grid-template-columns: 80px auto auto auto auto auto;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 10px;
+    background: var(--color-background-light);
+    padding: 10px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius-md);
+  }
+  .bloque-horario-item .input-horas { background-color: #eee; font-weight: bold; text-align: center; }
+
+  /* Turnos 5x2 y Talleristas */
+  .turno-5x2-container-item {
+    background-color: #fdfdfd;
+    border: 1px solid var(--color-primary-light);
+    border-radius: var(--border-radius-md);
+    padding: 15px;
+    margin-bottom: 20px;
+  }
+  .turno-5x2-header { display: flex; justify-content: space-between; border-bottom: 2px solid var(--color-border); padding-bottom: 10px; margin-bottom: 15px; }
+  .turno-5x2-tramo-item { display: flex; flex-direction: column; gap: 10px; }
+  .turno-5x2-tramo-main { display: flex; align-items: center; gap: 15px; width: 100%; }
+  .turno-5x2-dias-group { display: flex; align-items: center; gap: 5px; }
+  .turno-5x2-dias-group .input-dias-5x2 { width: 80px; text-align: center; }
+  
+  .turno-day-picker-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .turno-day-picker-button {
+    font-size: 0.8rem; padding: 6px 4px;
+    border: 2px solid var(--color-primary-light); border-radius: 6px;
+    color: var(--color-primary-main); background: white; cursor: pointer; text-align: center;
+  }
+  .turno-day-picker-button.selected { background: var(--color-primary-main); color: white; border-color: var(--color-primary-dark); }
+  .turno-day-picker-button:disabled, .turno-day-picker-button.disabled-global { opacity: 0.5; cursor: not-allowed; background: #eee; border-color: #ddd; color: #999; }
+  .turno-day-toggle-link { font-size: 0.9rem; color: var(--color-primary-main); text-decoration: underline; cursor: pointer; margin-top: 5px; }
+
+  .tallerista-fila-item {
+    background: var(--color-background-white);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius-lg);
+    padding: 20px; margin-bottom: 15px; position: relative;
+  }
+  .tallerista-fila-item .btn-remove-row { position: absolute; top: 10px; right: 10px; }
+  .tallerista-grid-top { display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 15px; margin-bottom: 15px; }
+  .tallerista-grid-bottom { display: grid; grid-template-columns: 1fr 2fr; gap: 15px; align-items: end; }
+
+  /* =========================================
+     11. WELCOME OVERLAY & ANIMATIONS (CORREGIDO)
+     ========================================= */
+  
+  #welcomeOverlay {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    /* Fondo azul con imagen de Coquimbo */
+    background-image: 
+      linear-gradient(to bottom, rgba(10, 43, 94, 0.8), rgba(0, 90, 156, 0.8)),
+      url('https://www.gorecoquimbo.cl/gorecoquimbo/site/artic/20220413/imag/foto_0000000120220413091618.jpg');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    z-index: 10000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    color: var(--color-text-white);
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.5s ease-in-out, visibility 0.5s ease-in-out;
+  }
+
+  #welcomeOverlay.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  /* Corrección de sintaxis: .welcome-content (antes tenía dos puntos) */
+  .welcome-content {
+    position: relative;
+    z-index: 3;
+    max-width: 600px;
+    padding: 20px;
+  }
+
+  .welcome-content h1 {
+    font-size: 3.5rem;
+    font-weight: 700;
+    margin-bottom: 10px;
+    animation: fadeInDown 1s ease-out;
+  }
+
+  .welcome-content p {
+    font-size: 1.3rem;
+    margin-bottom: 25px;
+    opacity: 0;
+    animation: fadeInUp 1s ease-out 0.3s forwards;
+  }
+
+  .welcome-logo {
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+    margin-bottom: 40px;
+    opacity: 0;
+    animation: fadeInUp 1s ease-out 0.6s forwards;
+  }
+
+  /* CORRECCIÓN DEL LOADER:
+     Separamos la animación de "Giro" de la de "Aparición" para evitar conflictos de transform.
+     Usamos 'fadeInOnly' en lugar de 'fadeInUp' para el loader.
+  */
+  .welcome-loader {
+    border: 5px solid rgba(255, 255, 255, 0.3);
+    border-top: 5px solid var(--color-text-white);
+    border-radius: 50%;
+    width: 60px;
+    height: 60px;
+    margin: 0 auto;
+    opacity: 0; /* Comienza invisible */
+    
+    /* Animación combinada: 
+       1. welcome-spin: Gira indefinidamente.
+       2. fadeInOnly: Aparece suavemente (sin mover translateY para no romper el giro).
+    */
+    animation: 
+      welcome-spin 1.5s linear infinite,
+      fadeInOnly 1s ease-out 0.9s forwards;
+  }
+
+  /* Keyframes Animaciones Bienvenida */
+  @keyframes welcome-spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+
+  @keyframes fadeInDown {
+    from { opacity: 0; transform: translateY(-40px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(40px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Nueva animación solo para el loader (sin movimiento vertical para no chocar con el giro) */
+  @keyframes fadeInOnly {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  /* =========================================
+     12. NUBES (CLOUDS)
+     ========================================= */
+  .clouds-bg {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    overflow: hidden;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .cloud {
+    position: absolute;
+    left: 0; top: 0;
+    width: 300%;
+    height: 100%;
+    animation: cloud-move linear infinite;
+  }
+
+  .cloud-shape {
+    background: white;
+    border-radius: 50%;
+    position: absolute;
+    width: 120px; height: 120px;
+    top: 50px; left: 50px;
+    transform: scale(0.8);
+    box-shadow: 
+      rgba(255, 255, 255, 0.8) 60px 0 15px -5px,
+      rgba(255, 255, 255, 0.7) -40px 0 15px -5px,
+      rgba(255, 255, 255, 0.6) 0px -40px 10px -5px;
+  }
+
+  .cloud-shape::before, .cloud-shape::after {
+    content: ''; background: white; position: absolute; border-radius: 50%;
+  }
+  .cloud-shape::before { width: 180px; height: 180px; top: -60px; left: 20px; }
+  .cloud-shape::after { width: 150px; height: 150px; top: -30px; left: -80px; }
+
+  /* Capas de Nubes */
+  .cloud-layer-1 .cloud-shape { opacity: 0.7; transform: scale(1.5); top: 15%; left: 0%; animation-duration: 50s; animation-delay: -5s; }
+  .cloud-layer-2 .cloud-shape { opacity: 0.5; transform: scale(1.2); top: 25%; left: 20%; animation-duration: 70s; animation-delay: -15s; }
+  .cloud-layer-3 .cloud-shape { opacity: 0.3; transform: scale(1.0); top: 40%; left: -10%; animation-duration: 90s; animation-delay: -25s; }
+  .cloud-layer-4 .cloud-shape { opacity: 0.2; transform: scale(0.8); top: 55%; left: 30%; animation-duration: 110s; animation-delay: -35s; }
+  .cloud-layer-5 .cloud-shape { opacity: 0.1; transform: scale(0.6); top: 70%; left: -20%; animation-duration: 130s; animation-delay: -45s; }
+
+  @keyframes cloud-move {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-66.6666%); }
+  }
+
+  /* =========================================
+     13. RESPONSIVE (MÓVIL)
+     ========================================= */
+  @media (max-width: 768px) {
+    .container { margin: 20px auto; padding: 10px; }
+    .form-container { padding: 20px; }
+    .form-row { flex-direction: column; gap: 0; margin-bottom: 0; }
+    .area-gestion { grid-template-columns: 1fr; }
+    .bloque-horario-item {
+      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-rows: auto auto;
+      row-gap: 10px;
+    }
+    .bloque-horario-item .input-hora-inicio { grid-column: 1 / 2; grid-row: 2; }
+    .bloque-horario-item .input-hora-fin { grid-column: 2 / 3; grid-row: 2; }
+    .bloque-horario-item .btn-remove-row { grid-column: 3 / 4; grid-row: 2; justify-self: center; }
+    .tallerista-grid-top, .tallerista-grid-bottom { grid-template-columns: 1fr; }
+    .periodo-fechas { flex-direction: column; align-items: stretch; }
+  }
+  /* ============================================================
+     CORRECCIÓN DE ESTILOS PARA MODAL (TURNOS Y TALLERISTA)
+     Recupera el diseño compacto y horizontal
+     ============================================================ */
+
+  /* 1. Reducir el tamaño inflado de los inputs SOLO dentro del modal */
+  .modal-dialog input, 
+  .modal-dialog select, 
+  .modal-dialog .form-control {
+      padding: 8px 12px !important; /* Más delgado que el global de 16px */
+      height: auto !important;
+      font-size: 0.95rem !important;
+      border-radius: 6px !important;
+  }
+
+  .modal-dialog .form-group {
+      margin-bottom: 10px !important; /* Menos espacio entre filas */
+  }
+
+  /* 2. Arreglar TURNOS (Para que se vean en una línea) */
+  .turno-5x2-tramo-main {
+      display: flex !important;
+      flex-direction: row !important; /* Forzar horizontal */
+      align-items: center !important;
+      width: 100%;
+      gap: 10px;
+  }
+
+  /* Evitar que los inputs de turnos intenten ocupar el 100% del ancho */
+  .turno-5x2-dias-group {
+      display: flex; 
+      align-items: center; 
+      gap: 5px; 
+      flex-shrink: 0; /* Que no se aplaste */
+  }
+  
+  .turno-5x2-dias-group .input-dias-5x2 {
+      width: 60px !important; /* Ancho fijo pequeño para el Nº */
+      text-align: center;
+  }
+
+  .turno-5x2-horas-group {
+      display: flex; 
+      align-items: center; 
+      gap: 5px; 
+      flex-grow: 1; /* Que ocupe el resto del espacio */
+  }
+
+  /* Los inputs de hora dentro del grupo de horas */
+  .turno-5x2-horas-group input {
+      width: auto !important; /* IMPORTANTE: Deja que el input sea del tamaño del texto */
+      flex-grow: 1;
+      min-width: 80px;
+  }
+
+  .turno-hora-separador {
+      padding: 0 5px;
+      font-weight: bold;
+  }
+
+  /* 3. Arreglar TALLERISTA (Grid Grid 3 columnas y 2 columnas) */
+  .tallerista-grid-top {
+      display: grid !important;
+      grid-template-columns: 100px 1fr 100px !important; /* Columnas: Pequeña - Grande - Pequeña */
+      gap: 10px !important;
+      margin-bottom: 10px !important;
+      align-items: end; /* Alinear inputs con sus etiquetas */
+  }
+
+  .tallerista-grid-bottom {
+      display: grid !important;
+      grid-template-columns: 150px 1fr !important; /* Columna: Select Periodo - Fechas */
+      gap: 10px !important;
+      align-items: end;
+  }
+
+  /* Contenedor de fechas en una sola línea */
+  .periodo-fechas {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center;
+      gap: 10px;
+  }
+  
+  .periodo-fechas label {
+      margin: 0 !important;
+      white-space: nowrap; /* Que "Desde:" no salte de línea */
+  }
+  
+  .periodo-fechas input {
+      width: auto !important;
+      flex-grow: 1;
+  }
+
+  /* Ajuste móvil para que no se rompa en pantallas pequeñas */
+  @media (max-width: 768px) {
+      .turno-5x2-tramo-main,
+      .periodo-fechas {
+          flex-direction: column !important;
+          align-items: stretch !important;
+      }
+      .tallerista-grid-top, 
+      .tallerista-grid-bottom {
+          grid-template-columns: 1fr !important; /* Una sola columna en móvil */
+      }
+      .turno-5x2-dias-group, .turno-5x2-horas-group {
+          width: 100%;
+      }
+      .turno-5x2-dias-group .input-dias-5x2 {
+          width: 100% !important;
+      }
+  }
+
+.anexo-badge {
+  background-color: #ffc107; /* Amarillo Warning */
+  color: #333;
+  font-weight: bold;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  border: 1px solid #d39e00;
+  white-space: nowrap;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.drive-link-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border-radius: 6px;
+  background-color: #f8f9fa;
+  border: 1px solid #dee2e6;
+  transition: all 0.2s ease;
+}
+
+.drive-link-btn:hover {
+  background-color: #e2e6ea;
+  transform: translateY(-2px);
+  box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+}
+
+/* Ajustes para el Select2 cuando reemplaza al input */
+.select2-container .select2-selection--single {
+  height: 48px !important; /* Igualar altura del input original si es necesario */
+  padding: 8px !important;
+}
+
+/* Checkbox personalizado Anexar */
+.checkbox-container input[type="checkbox"] {
+  cursor: pointer;
+}
+
+.select2-container .select2-selection--single {
+    height: auto !important; 
+    min-height: 48px !important; /* Altura mínima consistente con tus inputs */
+    padding: 5px !important;
+    display: flex !important;
+    align-items: center !important;
+}
+
+/* 2. Configurar el texto para que baje de línea (wrap) en lugar de cortarse */
+.select2-container .select2-selection--single .select2-selection__rendered {
+    white-space: normal !important; /* Permite salto de línea */
+    word-break: break-word !important; /* Rompe palabras largas si es necesario */
+    line-height: 1.4 !important;
+    padding-right: 25px !important; /* Espacio para la flecha */
+    color: #333 !important;
+    width: 100% !important;
+}
+
+/* 3. Centrar la flecha verticalmente sin importar la altura */
+.select2-container--default .select2-selection--single .select2-selection__arrow {
+    height: 100% !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    right: 10px !important;
+    display: flex !important;
+    align-items: center !important;
+}
+
+/* 4. Ajustes para el desplegable (Dropdown) */
+.select2-results__option {
+    padding: 10px !important;
+    border-bottom: 1px solid #eee;
+    line-height: 1.4 !important;
+}
+</style>

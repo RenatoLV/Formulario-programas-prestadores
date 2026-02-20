@@ -1,0 +1,102 @@
+<script>
+// Objeto Global
+window.horarioManager = {
+  totalHorasSemanaCache: 0,
+  
+  // UI Getters Globales
+  ui: {
+    get jornadaSelect() { return document.getElementById('modalJornadaSelect'); },
+    get variableContainer() { return document.getElementById('modalVariableContainer'); },
+    get resumenTextarea() { return document.getElementById('modalResumenHorario'); },
+    get resumenContainer() { 
+       const el = document.getElementById('modalResumenHorario');
+       return el ? el.closest('.form-group') : null; 
+    },
+    // Contenedores específicos se delegarán a los submódulos o se definen aquí si son compartidos
+    get sinMarcajeContainer() { return document.getElementById('modalSinMarcajeContainer'); },
+    get sinMarcajeInput() { return document.getElementById('modalSinMarcajeInput'); }
+  },
+
+  // 1. GESTIÓN DE VISIBILIDAD (ROUTER VISUAL)
+  gestionarVisibilidad: function () {
+    const jornada = this.ui.jornadaSelect.value;
+    
+    // Reseteo básico
+    if (this.ui.resumenTextarea) this.ui.resumenTextarea.value = '';
+    
+    // Ocultar todo primero
+    const allContainers = [
+      document.getElementById('modalTurnosContainer'),
+      document.getElementById('modalVariableContainer'),
+      document.getElementById('modalSinMarcajeContainer'),
+      document.getElementById('modalTalleristaContainer')
+    ];
+    allContainers.forEach(el => { if(el) el.style.display = 'none'; });
+
+    // Mostrar según selección
+    if (['JORNADA COMPLETA', 'MEDIA JORNADA', 'TIEMPO PARCIAL'].includes(jornada)) {
+        if (this.gestionarVisibilidadBloques) this.gestionarVisibilidadBloques(jornada);
+    } else if (jornada === 'POR TURNOS') {
+        if (this.turno && this.turno.gestionarVisibilidad) this.turno.gestionarVisibilidad();
+    } else if (jornada === 'TALLERISTA O MONITOR') {
+        if (this.tallerista && this.tallerista.gestionarVisibilidad) this.tallerista.gestionarVisibilidad();
+    } else if (jornada === 'SIN MARCAJE') {
+        if (this.ui.sinMarcajeContainer) this.ui.sinMarcajeContainer.style.display = 'block';
+    }
+
+    // Visibilidad del resumen
+    if (this.ui.resumenContainer) {
+      this.ui.resumenContainer.style.display = (jornada === 'SIN MARCAJE') ? 'none' : 'block';
+    }
+
+    // Actualizar resumen tras cambio visual
+    setTimeout(() => this.actualizarResumen(), 0);
+  },
+
+  // 2. GENERADOR DE RESUMEN (ROUTER LÓGICO)
+  actualizarResumen: function () {
+    this.totalHorasSemanaCache = 0;
+    const jornada = this.ui.jornadaSelect.value;
+    let resumen = '';
+
+    if (['JORNADA COMPLETA', 'MEDIA JORNADA', 'TIEMPO PARCIAL'].includes(jornada)) {
+        resumen = this.generarResumenBloques ? this.generarResumenBloques(jornada) : '';
+    } else if (jornada === 'POR TURNOS') {
+        resumen = this.turno && this.turno.generarResumen ? this.turno.generarResumen() : '';
+    } else if (jornada === 'TALLERISTA O MONITOR') {
+        resumen = this.tallerista && this.tallerista.generarResumen ? this.tallerista.generarResumen() : '';
+    } else if (jornada === 'SIN MARCAJE') {
+        resumen = this.ui.sinMarcajeInput.value;
+    }
+
+    if (jornada !== 'SIN MARCAJE' && this.ui.resumenTextarea) {
+      this.ui.resumenTextarea.value = resumen;
+    }
+    return resumen;
+  },
+
+  // 3. PARSEO Y CARGA (ROUTER DE DATOS)
+  parsearYEstablecerHorario: function (horarioString, jornadaString) {
+    this.ui.jornadaSelect.value = jornadaString || '';
+    const jornada = this.ui.jornadaSelect.value;
+    const horarioLimpio = (horarioString || '').trim();
+
+    // Resetear UI primero
+    this.gestionarVisibilidad();
+
+    if (!horarioLimpio) return;
+
+    if (['JORNADA COMPLETA', 'MEDIA JORNADA', 'TIEMPO PARCIAL'].includes(jornada)) {
+       if (this.cargarHorarioBloques) this.cargarHorarioBloques(horarioLimpio, jornada);
+    } else if (jornada === 'POR TURNOS') {
+       if (this.turno && this.turno.cargarHorario) this.turno.cargarHorario(horarioLimpio);
+    } else if (jornada === 'TALLERISTA O MONITOR') {
+       if (this.tallerista && this.tallerista.cargarHorario) this.tallerista.cargarHorario(horarioLimpio);
+    } else if (jornada === 'SIN MARCAJE') {
+       this.ui.sinMarcajeInput.value = horarioLimpio;
+    }
+    
+    this.actualizarResumen();
+  }
+};
+</script>

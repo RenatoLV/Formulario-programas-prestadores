@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PROGRAMA PRESUPUESTO AÑO 2025 - I. MUNICIPALIDAD DE COQUIMBO</title>
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <?!= include('CSS'); ?>
+  </head>
+  <body>
+    <!-- ... (Overlays de bienvenida y fondo ocean se mantienen igual) ... -->
+    <div id="welcomeOverlay">
+       <!-- ... Contenido welcome ... -->
+       <div class="clouds-bg">
+        <div class="cloud cloud-layer-1"><div class="cloud-shape"></div></div>
+        <div class="cloud cloud-layer-2"><div class="cloud-shape"></div></div>
+        <div class="cloud cloud-layer-3"><div class="cloud-shape"></div></div>
+        <div class="cloud cloud-layer-4"><div class="cloud-shape"></div></div>
+        <div class="cloud cloud-layer-5"><div class="cloud-shape"></div></div>
+      </div>
+      <div class="welcome-content">
+        <h1>BIENVENIDO</h1>
+        <p>AL FORMULARIO DE PROGRAMA PARA PRESTADORES DE SERVICIO</p>
+        <div class="welcome-logo">ILUSTRE MUNICIPALIDAD DE COQUIMBO</div>
+        <div class="welcome-loader"></div>
+      </div>
+    </div>
+    <div class="ocean">
+      <div class="wave"></div>
+      <div class="wave"></div>
+      <div class="wave"></div>
+    </div>
+    
+    <div class="container">
+      <div class="form-container">
+        <!-- ... Header ... -->
+        <div class="header">
+          <div class="municipality">DIRECCIÓN DE RECURSOS HUMANOS</div>
+        </div>
+
+        <div class="form-section">
+          <div class="section-title">
+            <span>INFORMACIÓN DEL PROGRAMA 2026</span>
+            <!-- ... Tooltip ... -->
+             <div class="info-tooltip-container">
+              <div class="info-icon">?</div>
+              <div class="tooltip-text"> Ante cualquier inconveniente comunicarse con: <strong>renato.alvarez @municoquimbo.cl</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- ... Select Programa y Area Gestion ... -->
+           <div class="form-row">
+            <div class="form-group">
+              <label>PROGRAMA <span class="required">*</span></label>
+              <select id="programType" required>
+                <option value="">Seleccione...</option>
+                <option value="01" selected>01 Presupuesto Municipal</option>
+              </select>
+            </div>
+          </div>
+          
+          <div class="form-group" style="margin-bottom: 20px;">
+            <label>ÁREA DE GESTIÓN <span class="required">*</span> <small style="font-weight: normal; color: #666;">(Pase el mouse sobre cada opción para ver su definición)</small></label>
+            <div class="area-gestion">
+              
+              <!-- ÁREA 02 -->
+              <div class="area-item" data-description="Gastos relacionados con el funcionamiento y mantención de bienes y servicios de uso público (alumbrado, aseo, áreas verdes), iniciativas de inversión comunitaria y subvenciones a entidades públicas/privadas de este ámbito.">
+                <input type="radio" id="area02" name="areaGestion" value="02" required>
+                <label for="area02">02 Servicio a La Comunidad</label>
+                <div class="info-icon-small">i</div>
+              </div>
+
+              <!-- ÁREA 03 -->
+              <div class="area-item" data-description="Gastos para la celebración de festividades, aniversarios, inauguraciones y eventos oficiales que el municipio defina como de interés común local.">
+                <input type="radio" id="area03" name="areaGestion" value="03">
+                <label for="area03">03 Actividades Municipales</label>
+                <div class="info-icon-small">i</div>
+              </div>
+
+              <!-- ÁREA 04 -->
+              <div class="area-item" data-description="Acciones para mejorar condiciones de vida y bienestar social (asistencia social, fomento productivo, educación, salud). Incluye subvenciones con fines sociales.">
+                <input type="radio" id="area04" name="areaGestion" value="04">
+                <label for="area04">04 Programas Sociales</label>
+                <div class="info-icon-small">i</div>
+              </div>
+
+              <!-- ÁREA 05 -->
+              <div class="area-item" data-description="Actividades para fomentar el deporte, recreación, turismo y entretenimiento en la comuna. Incluye subvenciones para estos fines.">
+                <input type="radio" id="area05" name="areaGestion" value="05">
+                <label for="area05">05 Programas Recreacionales</label>
+                <div class="info-icon-small">i</div>
+              </div>
+
+              <!-- ÁREA 06 -->
+              <div class="area-item" data-description="Iniciativas para el fomento y difusión de la cultura y las artes. Incluye actividades propias y subvenciones culturales.">
+                <input type="radio" id="area06" name="areaGestion" value="06">
+                <label for="area06">06 Programas Culturales</label>
+                <div class="info-icon-small">i</div>
+              </div>
+
+            </div>
+           </div>
+
+           <!-- ... (Resto del formulario se mantiene idéntico) ... -->
+           <!-- ... Direcciones y Unidades ... -->
+            <div class="form-row">
+              <div class="form-group">
+                <label>DIRECCIÓN RESPONSABLE <span class="required">*</span></label>
+                <select id="responsibleDirection" required style="width: 100%;"></select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>DEPARTAMENTO Y/U UNIDADES EJECUTANTE <span class="required">*</span></label>
+                <select id="executingUnits" required style="width: 100%;"></select>
+                <input type="hidden" id="centroCosto">
+              </div>
+            </div>
+
+            <!-- === MODIFICACIÓN: NOMBRE DEL PROGRAMA CON CHECKBOX ANEXO === -->
+            <div class="form-row">
+              <div class="form-group">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                  <label style="margin-bottom: 0;">NOMBRE DEL PROGRAMA <span class="required">*</span></label>
+                  <div class="checkbox-container" style="background: #e3f2fd; padding: 5px 10px; border-radius: 6px; border: 1px solid #90caf9;">
+                    <input type="checkbox" id="checkAnexar" onchange="toggleAnexarPrograma(this)">
+                    <label for="checkAnexar" style="font-size: 0.9rem; font-weight: bold; color: #0d47a1;">¿ANEXAR A UN PROGRAMA?</label>
+                  </div>
+                </div>
+                
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <!-- Contenedor dinámico: Aquí JS cambiará entre Input y Select -->
+                  <div id="programNameContainer" style="flex-grow: 1;">
+                    <input type="text" id="programName" required style="border-color: rgb(220, 53, 69);">
+                  </div>
+                  
+                  <!-- Etiqueta Visual de Anexo -->
+                  <div id="anexoLabelContainer" class="anexo-badge" style="display: none;">
+                    ANEXO <span id="anexoNumber">1</span>
+                  </div>
+
+                  <!-- Botón de Documento Drive (ACTUALIZADO) -->
+                  <a id="driveLinkBtn" href="#" target="_blank" class="drive-link-btn" style="display: none;" title="Ver Documento Original en Drive">
+                    <svg viewBox="0 0 87.3 78" style="width: 24px; height: 24px;">
+                      <path d="m6.6 66.85 3.85 6.65c.8 1.4 1.9 2.5 3.2 3.3l33.9-28.2-10.05-17.4-29.25 29.35c-.6-1.1-1-2.4-1.65-3.7" fill="#0066da"></path>
+                      <path d="M43.65 25.15 26.9 55.6l36.3 21.05c1.65-.9 3.05-2.2 4.1-3.9l6.3-10.95 3.2-5.55-22.95-39.6-10.2 8.5" fill="#00ac47"></path>
+                      <path d="M73.55 60.1 66.25 47.4 56.2 29.9 44.45 9.55 37.95 24l-3.5 6-6.1-10.5L34.6 9.25c1.1-1.85 2.55-3.4 4.35-4.45L45.4 1.35C47.05.4 48.9-.1 50.8-.1c1.85.05 3.7.6 5.3 1.55l28.6 16.5c1.7.95 3.05 2.35 3.95 4 .9 1.65 1.4 3.5 1.35 5.4-.05 1.85-.6 3.65-1.6 5.25L73.55 60.1" fill="#ea4335"></path>
+                      <path d="M43.65 25.15 53.85 16.6 28.35 1.85C26.7.9 24.85.4 22.95.4c-1.9.05-3.7.6-5.3 1.55L11.5 5.1C9.8 6.05 8.4 7.45 7.5 9.1L.85 20.65C-.1 22.3-.25 24.2-.15 26.1c.1 1.85.6 3.65 1.6 5.25l7.9 13.6 24.1-24.1 10.2 4.3" fill="#0055aa"></path>
+                    </svg>
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <!-- ... Duración y Checks ... -->
+            <div class="form-row" style="margin-bottom: 10px; display: flex; align-items: center; gap: 20px; background-color: #f9f9f9; padding: 10px; border-radius: 8px;">
+              <label style="margin-bottom: 0; font-weight: bold; color: #333;">Preseleccionar Duración:</label>
+              <div class="checkbox-container">
+                <input type="checkbox" id="checkAnual" name="checkPeriodo" onchange="handlePeriodCheck(this)">
+                <label for="checkAnual">Anual (2026)</label>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="programDurationStart">DURACIÓN (DESDE) *</label>
+                <input type="date" id="programDurationStart" required>
+              </div>
+              <div class="form-group">
+                <label for="programDurationEnd">DURACIÓN (HASTA) *</label>
+                <input type="date" id="programDurationEnd" required>
+              </div>
+            </div>
+        </div>
+
+        <div class="form-section">
+          <div class="section-title">1. DESCRIPCIÓN DE LA ACTIVIDAD O PROGRAMA</div>
+          <!-- Campos de texto remapeables -->
+          <div class="form-group" style="margin-bottom: 20px;">
+            <label>ANTECEDENTES Y FUNDAMENTACIÓN <span class="required">*</span></label>
+            <textarea id="background" required placeholder="Describa los antecedentes..."></textarea>
+          </div>
+          <div class="form-group" style="margin-bottom: 20px;">
+            <label>OBJETIVO GENERAL <span class="required">*</span></label>
+            <textarea id="generalObjective" required placeholder="Describa el objetivo general..."></textarea>
+          </div>
+          <div class="form-group" style="margin-bottom: 20px;">
+            <label>OBJETIVOS ESPECÍFICOS <span class="required">*</span></label>
+            <textarea id="specificObjectives" required placeholder="Describa los objetivos específicos..."></textarea>
+          </div>
+          <div class="form-group">
+            <label>BENEFICIARIOS DIRECTOS <span class="required">*</span></label>
+            <textarea id="directBeneficiaries" required placeholder="Describa quiénes son los beneficiarios..."></textarea>
+          </div>
+           <h4>Debe indicar un numero cuantificable sobre cuantos es el universo de beneficiarios ej: "Limpieza de calles tierras blancas 30.597 beneficiarios."</h4>
+        </div>
+
+        <!-- ... Resto de secciones (Actividades, RRHH) se mantienen igual ... -->
+        <div class="form-section">
+            <div class="section-title">2. DESCRIPCIÓN DE LAS ACTIVIDADES</div>
+             <div class="form-row">
+              <div class="form-group">
+                <label>LUGAR DE REALIZACIÓN <span class="required">*</span>
+                </label>
+                <input type="text" id="lugarRealizacion" required>
+              </div>
+            </div>
+            <div class="table-container">
+               <table class="resources-table">
+                <thead>
+                  <tr>
+                    <th style="width: 35%;">NOMBRE DE LA ACTIVIDAD</th>
+                    <th style="width: 60%;" colspan="2">MESES DE EJECUCIÓN</th>
+                    <th style="width: 5%;"></th>
+                  </tr>
+                </thead>
+                <tbody id="activitiesTableBody"></tbody>
+              </table>
+            </div>
+             <div style="text-align: center; margin-top: 20px;">
+              <button type="button" id="addActivityBtn" class="btn btn-primary" onclick="addActivityRow()">+ AGREGAR ACTIVIDAD</button>
+            </div>
+        </div>
+
+        <div class="form-section">
+             <div class="section-title">3. RECURSOS HUMANOS</div>
+             <h4>SI EL RUT ES MENOR A 10 MILLONES ANTEPONER UN 0 EJ: 09.XXX.XXX-X</h4>
+             <div class="table-container">
+               <!-- Tabla RRHH Igual -->
+               <table class="resources-table">
+                <thead>
+                  <tr>
+                    <th class="col-run">RUN</th>
+                    <th class="col-nombre">NOMBRE COMPLETO</th>
+                    <th class="col-fecha">FECHA DE NACIMIENTO</th>
+                    <th class="col-direccion">DIRECCIÓN PARTICULAR</th>
+                    <th class="col-sueldo">SUELDO MENSUAL BRUTO</th>
+                    <th class="col-adjuntar">ADJUNTAR ORDEN</th>
+                  </tr>
+                  <tr>
+                    <th colspan="3">FUNCIÓN</th>
+                    <th>JORNADA</th>
+                    <th colspan="2">HORARIO</th>
+                  </tr>
+                </thead>
+                <tbody id="personnelTableBody"></tbody>
+                <tfoot>
+                  <tr class="summary-row">
+                    <td colspan="4">
+                      <strong>TOTAL BRUTO MENSUAL</strong>
+                    </td>
+                    <td colspan="2">
+                      <input type="text" id="totalMonthly" readonly style="font-weight: bold;">
+                    </td>
+                  </tr>
+                  <tr class="summary-row">
+                    <td colspan="4">
+                      <strong>TOTAL BRUTO PROGRAMA</strong>
+                    </td>
+                    <td colspan="2">
+                      <input type="text" id="totalAnnual" readonly style="font-weight: bold;">
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+             </div>
+             <div style="text-align: center; margin-top: 20px;">
+              <button type="button" id="addPersonnelBtn" class="btn btn-primary" onclick="addPersonnelRow()">+ AGREGAR PERSONAL</button>
+            </div>
+        </div>
+
+        <button type="button" class="btn btn-submit" id="submitBtn" onclick="showPhase2()" disabled>REVISAR Y ENVIAR A APROBACIÓN</button>
+      </div>
+    </div>
+
+    <!-- === PHASE 2 MODAL === -->
+    <div class="phase2-container" id="phase2Container">
+      <div class="phase2-content">
+        <div class="warning-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="80px" height="80px">
+            <path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z" />
+          </svg>
+        </div>
+        <div class="phase2-title">¡IMPORTANTE!</div>
+        <p class="phase2-text"> La información que vas a enviar es obligatoria y será utilizada para el <strong>contrato de prestación de servicios, pago y otros procesos administrativos.</strong></p>
+        <p class="phase2-text"> Asegúrate de que la información sea completa y correcta, ya que errores u omisiones pueden generar retrasos administrativos que serán de tu <strong>exclusiva responsabilidad.</strong></p>
+        <p class="phase2-text"> Verifica cuidadosamente el horario establecido para evitar futuros descuentos. </p>
+        <div class="email-section">
+          <label for="userEmail">Tu Correo Electrónico de Responsable <span class="required">*</span></label>
+          <input type="email" id="userEmail" required placeholder="Ingresa tu correo para el registro">
+        </div>
+        <div class="phase2-buttons">
+          <button type="button" class="btn btn-secondary" onclick="hidePhase2()">CANCELAR</button>
+          <button type="button" class="btn btn-primary" id="finalSubmitBtn" onclick="collectAndSubmitForm()">CONFIRMAR Y ENVIAR</button>
+        </div>
+      </div>
+    </div>
+    
+    <!-- ... Modales de Horario y Success overlays (sin cambios) ... -->
+    <div id="horarioModal" class="modal-overlay">
+       <!-- ... contenido modal horario ... -->
+       <div class="modal-dialog">
+       <h2>Configurar Horario y Jornada</h2>
+       <!-- ... resto del modal ... -->
+        <div class="form-group" style="margin-bottom: 25px;">
+         <label>TIPO DE JORNADA</label>
+         <select id="modalJornadaSelect" class="form-control" onchange="horarioManager.gestionarVisibilidad()">
+           <option value="" selected disabled>-- Seleccione una Jornada --</option>
+           <option value="JORNADA COMPLETA">Jornada Completa</option>
+           <option value="MEDIA JORNADA">Media Jornada</option>
+           <option value="TIEMPO PARCIAL">Tiempo Parcial</option>
+           <option value="POR TURNOS">Por Turnos</option>
+           <option value="SIN MARCAJE">Sin Marcaje</option>
+           <option value="TALLERISTA O MONITOR">Tallerista o Monitor</option>
+         </select>
+       </div>
+        <div id="modalVariableContainer" style="display: none;">
+           <!-- ... -->
+           <div class="form-group" id="check247Container" style="margin-bottom: 5px; background-color: #f0f0f0; padding: 10px; border-radius: 5px; display: none;">
+           <label style="display: flex; align-items: center; margin: 0; cursor: pointer;">
+             <input type="checkbox" id="check247" onchange="horarioManager.toggle247(this.checked)" style="margin-right: 10px; transform: scale(1.2);"> Disponibilidad 24/7 (Anula horario específico) </label>
+         </div>
+           <!-- ... -->
+          <div class="form-group" id="checkFestivosContainer" style="display: none; margin-bottom: 10px;">
+           <label style="display: flex; align-items: center; cursor: pointer;">
+             <input type="checkbox" id="checkFestivos" onchange="horarioManager.actualizarResumen()" style="margin-right: 10px;"> Incluir texto "(incluyendo festivos)" </label>
+         </div>
+         <div class="form-group" id="checkMaxDiasContainer" style="display: none; margin-bottom: 10px;">
+           <div style="display: flex; align-items: center;">
+             <label style="display: flex; align-items: center; cursor: pointer; margin-right: 15px;">
+               <input type="checkbox" id="checkMaxDias" onchange="horarioManager.toggleMaxDias(this.checked)" style="margin-right: 10px;"> Incluir Límite de Días </label>
+             <input type="number" id="inputMaxDias" class="form-control" placeholder="Días" style="width: 80px; display: none;" oninput="horarioManager.actualizarResumen()">
+           </div>
+         </div>
+           <div id="modalBloquesContainer"></div>
+         <button type="button" id="btnAgregarTramo" class="btn btn-secondary" onclick="horarioManager.agregarBloque()" style="margin-top: 10px;">+ Agregar Tramo</button>
+        </div>
+        <div id="modalTurnosContainer" style="display: none;">
+         <div id="modalTurno5x2Container" style="display: block;"></div>
+         <button id="btnAgregarTurno5x2_Master" type="button" class="btn btn-secondary" onclick="horarioManager.turno.agregarTurno()" style="margin-top: 10px;">+ Agregar Turno</button>
+         <div id="dynamicTurnContainer" style="margin-top: 20px; padding: 15px; background-color: #e3f2fd; border: 1px solid #90caf9; border-radius: 8px; display: none;">
+           <div class="form-group" style="margin-bottom: 10px;">
+             <label style="display: flex; align-items: center; cursor: pointer; color: #0d47a1; font-weight: bold;">
+               <input type="checkbox" id="checkDynamicTurn" onchange="horarioManager.turno.toggleDynamicTurn(this.checked)" style="margin-right: 10px; transform: scale(1.2);"> Activar Glosa de Turno Dinámico (Forzar 44 hrs) </label>
+             <small style="display: block; margin-left: 25px; color: #555;">Úselo para ingresar múltiples opciones de turno que combinadas suman 44 hrs.</small>
+           </div>
+           <div id="dynamicTurnTextContainer" style="display: none; margin-top: 10px;">
+             <label>Glosa Explicativa (Editable):</label>
+             <textarea id="dynamicTurnGlosa" class="form-control" rows="3" oninput="horarioManager.actualizarResumen()">Turnos sujetos a la combinación de horarios entre las opciones especificadas para así cumplir 44 hrs.</textarea>
+           </div>
+         </div>
+       </div>
+        <div id="modalSinMarcajeContainer" style="display: none;">
+         <div class="form-group">
+           <label>Descripción</label>
+           <input type="text" class="form-control" id="modalSinMarcajeInput" value="NO SUJETO A CONTROL DE HORARIO ">
+         </div>
+       </div>
+       <div id="modalTalleristaContainer" style="display: none;">
+         <div id="modalTalleristaFilasContainer"></div>
+         <div style="text-align: left; margin-top: 10px;">
+           <button type="button" class="btn btn-secondary" onclick="horarioManager.tallerista.agregarFila()">+ Agregar Actividad</button>
+         </div>
+       </div>
+       <div class="form-group" style="margin-top: 25px;">
+         <label for="modalResumenHorario" style="font-weight: bold; color: #1e3c72;">RESUMEN DE HORARIO</label>
+         <textarea id="modalResumenHorario" rows="5" readonly></textarea>
+       </div>
+       <div class="modal-footer">
+         <button type="button" class="btn btn-secondary" onclick="closeHorarioModal()">Cancelar</button>
+         <button type="button" class="btn btn-primary" onclick="saveHorario()">Guardar Horario</button>
+       </div>
+     </div>
+   </div>
+   
+   <div id="successOverlay">
+      <!-- ... contenido success ... -->
+      <div class="success-content">
+      <div class="success-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="80px" height="80px">
+          <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z" />
+        </svg>
+      </div>
+      <div class="success-title">¡Formulario Enviado!</div>
+      <p class="success-text"> El programa ha sido registrado exitosamente. </p>
+      <a href="#" id="successDocLink" target="_blank" class="btn btn-primary" style="display: none;"> ABRIR DOCUMENTO GENERADO </a>
+    </div>
+   </div>
+
+    <!-- INCLUSIÓN DE TEMPLATES Y SCRIPTS -->
+    <?!= include('HTML_Templates'); ?>
+    <?!= include('Java'); ?>
+    <?!= include('JS_Horario_Base'); ?>
+    <?!= include('JS_Horario_Bloques'); ?>
+    <?!= include('JS_Horario_Turnos'); ?>
+    <?!= include('JS_Horario_Tallerista'); ?>
+  </body>
+</html>

@@ -1,0 +1,323 @@
+<script>
+horarioManager.turno = {
+  // UI Getters Locales
+  get container() { return document.getElementById('modalTurnosContainer'); },
+  get turno5x2Container() { return document.getElementById('modalTurno5x2Container'); },
+  get btnAgregarTurno() { return document.getElementById('btnAgregarTurno5x2_Master'); },
+  // UI Dinámico
+  get dynamicContainer() { return document.getElementById('dynamicTurnContainer'); },
+  get checkDynamic() { return document.getElementById('checkDynamicTurn'); },
+  get dynamicTextContainer() { return document.getElementById('dynamicTurnTextContainer'); },
+  get dynamicGlosa() { return document.getElementById('dynamicTurnGlosa'); },
+
+  gestionarVisibilidad: function() {
+      this.container.style.display = 'block';
+      this.turno5x2Container.style.display = 'block';
+      this.btnAgregarTurno.style.display = 'block';
+      // Mostrar contenedor dinámico
+      if(this.dynamicContainer) this.dynamicContainer.style.display = 'block';
+  },
+
+  // --- LÓGICA DINÁMICA ---
+  toggleDynamicTurn: function(isChecked) {
+      if (this.dynamicTextContainer) {
+          this.dynamicTextContainer.style.display = isChecked ? 'block' : 'none';
+          if (isChecked && !this.dynamicGlosa.value.trim()) {
+              this.dynamicGlosa.value = "Turnos sujetos a la combinación de horarios de 4 días de 9 horas y 1 día de 8 horas entre las opciones especificadas para así cumplir 44 hrs.";
+          }
+      }
+
+      // === CAMBIO 1: OCULTAR O MOSTRAR INPUT DIAS EN FILAS EXISTENTES ===
+      const gruposDias = this.turno5x2Container.querySelectorAll('.turno-5x2-dias-group');
+      gruposDias.forEach(group => {
+          group.style.display = isChecked ? 'none' : 'block';
+      });
+
+      horarioManager.actualizarResumen();
+  },
+
+  generarResumen: function() {
+      // 1. Verificar modo Dinámico
+      const esDinamico = this.checkDynamic && this.checkDynamic.checked;
+
+      let resumenGeneral = [];
+      let totalHorasRoster = 0;
+      let totalDiasRoster = 0;
+      const turnos = this.turno5x2Container.querySelectorAll('.turno-5x2-container-item');
+      let tiposDeTurno = [];
+
+      turnos.forEach((turnoElement, index) => {
+          const turnoNum = index + 1;
+          turnoElement.querySelector('.turno-5x2-title').textContent = `Turno ${turnoNum}`;
+          
+          let totalDiasTurno = 0;
+          let totalHorasTurno = 0;
+          const tramos = turnoElement.querySelectorAll('.turno-5x2-tramo-item');
+
+          tramos.forEach((tramo, i) => {
+              // === CAMBIO 2: LOGICA DE DIAS ===
+              let dias = parseInt(tramo.querySelector('.input-dias-5x2').value) || 0;
+              
+              // Si es dinámico, ignoramos que el input sea 0 o vacío y usamos 1 para el cálculo interno de horas
+              let diasParaCalculo = dias;
+              if (esDinamico) {
+                  diasParaCalculo = (dias > 0) ? dias : 1; 
+              }
+
+              const ini = tramo.querySelector('.input-hora-inicio-5x2').value;
+              const fin = tramo.querySelector('.input-hora-fin-5x2').value;
+              
+              // Días seleccionados
+              const selectedDays = $(tramo.querySelector('.turno-day-select')).val();
+              const diasStr = (selectedDays && selectedDays.length > 0) ? ` (${selectedDays.map(d=>d.substring(0,3)).join(', ')})` : '';
+
+              if(diasParaCalculo > 0 && ini && fin) {
+                   const horasDiarias = calcularDiferenciaHoras(ini, fin);
+                   const horasFmt = parseFloat(horasDiarias.toFixed(2));
+                   const prefijo = (i === 0) ? `Turno ${turnoNum}: ` : ``;
+                   
+                   // === CAMBIO 3: FORMATO DE TEXTO (Ocultar "X días" si es dinámico) ===
+                   if (esDinamico) {
+                        // Formato Nuevo: Solo horas
+                        resumenGeneral.push(`${prefijo}${ini} - ${fin} (${horasFmt} hrs)${diasStr}`);
+                   } else {
+                        // Formato Antiguo: Con días
+                        resumenGeneral.push(`${prefijo}${dias} días ${ini} - ${fin} (${horasFmt} hrs)${diasStr}`);
+                   }
+                   
+                   totalDiasTurno += diasParaCalculo;
+                   totalHorasTurno += (diasParaCalculo * horasDiarias);
+              }
+          });
+          
+          totalHorasRoster += totalHorasTurno;
+          totalDiasRoster += totalDiasTurno;
+
+          // --- LÓGICA DE NOMBRES DE TURNO ---
+          let tipo = '';
+          switch (totalDiasTurno) {
+            case 4: tipo = '4X4'; break;
+            case 5: tipo = '5X2'; break;
+            case 7: tipo = '7X7'; break;
+            default: tipo = totalDiasTurno > 0 ? `${totalDiasTurno} DÍAS` : 'INCOMPLETO';
+          }
+          tiposDeTurno.push(tipo);
+      });
+
+      // GENERAR CABECERA
+      let cabecera = '';
+      if (esDinamico) {
+          horarioManager.totalHorasSemanaCache = 44; 
+          cabecera = "TOTAL SEMANAL (TURNO DINÁMICO): 44 hrs\n";
+          const glosa = this.dynamicGlosa ? this.dynamicGlosa.value : '';
+          return cabecera + resumenGeneral.join('\n') + '\n\n' + glosa;
+      } else {
+          let etiqueta = 'TURNO';
+          if (turnos.length === 1) {
+              etiqueta = `TURNO ${tiposDeTurno[0]}`;
+          } else if (turnos.length > 1) {
+              const primerTipo = tiposDeTurno[0];
+              const todosIguales = tiposDeTurno.every(t => t === primerTipo);
+              etiqueta = todosIguales ? `TURNO ${primerTipo}` : 'TURNO MIXTO';
+          }
+          
+          let avgHoras = turnos.length ? (totalHorasRoster / turnos.length) : 0;
+          let avgDias = turnos.length ? (totalDiasRoster / turnos.length) : 0;
+          
+          if (tiposDeTurno.includes('7X7')) {
+              avgHoras = avgHoras / 2;
+              avgDias = avgDias / 2;
+          }
+
+          horarioManager.totalHorasSemanaCache = avgHoras;
+          cabecera = `TOTAL SEMANAL (${etiqueta}): ${parseFloat(avgHoras.toFixed(2))} hrs (Días Promedio: ${parseFloat(avgDias.toFixed(2))})\n`;
+          
+          if (turnos.length === 0) {
+             cabecera = `TOTAL SEMANAL (TURNO): 0 hrs (Días Promedio: 0)`;
+             return cabecera;
+          }
+
+          return cabecera + resumenGeneral.join('\n');
+      }
+  },
+
+  cargarHorario: function(horarioString) {
+      if (this.checkDynamic) {
+          this.checkDynamic.checked = false;
+          this.dynamicTextContainer.style.display = 'none';
+      }
+      this.turno5x2Container.innerHTML = '';
+
+      if (horarioString.includes('(TURNO DINÁMICO)') || horarioString.includes('Turnos sujetos a la combinación')) {
+          if (this.checkDynamic) {
+              this.checkDynamic.checked = true;
+              this.toggleDynamicTurn(true);
+              const partes = horarioString.split('\n\n');
+              if (partes.length > 1) {
+                  const posibleGlosa = partes[partes.length - 1];
+                  if (posibleGlosa.includes('Turnos sujetos')) {
+                      this.dynamicGlosa.value = posibleGlosa.trim();
+                  }
+              }
+          }
+      }
+
+      const lineas = horarioString.split('\n');
+      let currentTurnoWrapper = null;
+
+      lineas.forEach(linea => {
+          linea = linea.trim();
+          // Regex ajustado para soportar líneas con y sin "X días" al inicio
+          const regexMain = /^(?:Turno \d+:\s*)?(?:(\d+)\s*días\s*)?(?:.*?)\s*(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})/i;
+          const match = linea.match(regexMain);
+          const esInicioTurno = /^Turno \d+:/i.test(linea);
+
+          if (match) {
+              if (esInicioTurno || !currentTurnoWrapper) {
+                  this.agregarTurno();
+                  currentTurnoWrapper = this.turno5x2Container.lastElementChild.querySelector('.turno-5x2-tramos-wrapper');
+                  currentTurnoWrapper.innerHTML = ''; 
+              }
+              
+              const btnAdd = currentTurnoWrapper.closest('.turno-5x2-container-item').querySelector('.btn-agregar-tramo');
+              this.agregarTramo(btnAdd);
+              const tramo = currentTurnoWrapper.lastElementChild;
+              
+              // Si no hay días (dinámico), poner 1 por defecto visualmente o dejar vacío, el toggle lo ocultará
+              tramo.querySelector('.input-dias-5x2').value = match[1] || '';
+              tramo.querySelector('.input-hora-inicio-5x2').value = match[2];
+              tramo.querySelector('.input-hora-fin-5x2').value = match[3];
+
+              const matchDias = linea.match(/\(([A-ZÁÉÍÓÚÑ]{3}(?:, [A-ZÁÉÍÓÚÑ]{3})*)\)$/);
+              if (matchDias) {
+                  const diasShort = matchDias[1].split(', ');
+                  const grid = tramo.querySelector('.turno-day-picker-grid');
+                  grid.querySelectorAll('.turno-day-picker-button').forEach(btn => {
+                      if (diasShort.includes(btn.textContent)) {
+                          this.toggleDay(btn, true); 
+                      }
+                  });
+                  this.actualizarDisponibilidad(currentTurnoWrapper.closest('.turno-5x2-container-item'));
+              }
+          }
+      });
+  },
+
+  // --- Helpers Turnos ---
+  agregarTurno: function() {
+      const template = document.getElementById('template-turno-5x2-container');
+      const clone = template.content.cloneNode(true);
+      this.turno5x2Container.appendChild(clone);
+      const btn = this.turno5x2Container.lastElementChild.querySelector('.btn-agregar-tramo');
+      this.agregarTramo(btn);
+  },
+
+  agregarTramo: function(btnElement) {
+      const wrapper = btnElement.closest('.turno-5x2-container-item').querySelector('.turno-5x2-tramos-wrapper');
+      const template = document.getElementById('template-turno-5x2-tramo');
+      const clone = template.content.cloneNode(true);
+      
+      const select = clone.querySelector('.turno-day-select');
+      const grid = clone.querySelector('.turno-day-picker-grid');
+      const dias = ["LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO", "DOMINGO"];
+      
+      dias.forEach(d => {
+          const opt = new Option(d, d);
+          select.add(opt);
+          const btnDia = document.createElement('div');
+          btnDia.className = 'turno-day-picker-button';
+          btnDia.textContent = d.substring(0,3);
+          btnDia.dataset.value = d;
+          btnDia.onclick = () => this.onDayClick(btnDia);
+          grid.appendChild(btnDia);
+      });
+
+      clone.querySelectorAll('input').forEach(i => {
+          if(!i.classList.contains('input-dias-5x2')) {
+              i.addEventListener('input', () => horarioManager.actualizarResumen());
+          }
+      });
+      
+      // === CAMBIO 4: VERIFICAR ESTADO DINÁMICO AL AGREGAR ===
+      const esDinamico = this.checkDynamic && this.checkDynamic.checked;
+      const groupDias = clone.querySelector('.turno-5x2-dias-group');
+      if (groupDias) {
+           groupDias.style.display = esDinamico ? 'none' : 'block';
+      }
+
+      wrapper.appendChild(clone);
+      this.actualizarDisponibilidad(wrapper.closest('.turno-5x2-container-item'));
+      horarioManager.actualizarResumen();
+  },
+
+  eliminarTramo: function(btn) {
+      const tramo = btn.closest('.turno-5x2-tramo-item');
+      const turnoItem = tramo.closest('.turno-5x2-container-item');
+      tramo.remove();
+      this.actualizarDisponibilidad(turnoItem);
+      horarioManager.actualizarResumen();
+  },
+
+  gestionarInputDias: function(input) {
+      const max = parseInt(input.value) || 0;
+      const tramo = input.closest('.turno-5x2-tramo-item');
+      const selected = tramo.querySelectorAll('.turno-day-picker-button.selected');
+      if (max > 0 && selected.length > max) {
+          alert('Redujo los días por debajo de la selección actual. Se limpiará la selección.');
+          selected.forEach(b => this.toggleDay(b, false));
+      }
+      horarioManager.actualizarResumen();
+  },
+
+  toggleDayPicker: function(link) {
+      const container = link.parentElement.querySelector('.turno-day-picker-container');
+      const isHidden = container.style.display === 'none';
+      container.style.display = isHidden ? 'block' : 'none';
+      link.textContent = isHidden ? 'Ocultar selección' : 'Presione en caso de que aplique seleccionar días';
+  },
+
+  onDayClick: function(btn) {
+      const tramo = btn.closest('.turno-5x2-tramo-item');
+      // En modo dinámico, permitimos seleccionar días sin límite de input (ya que está oculto)
+      const esDinamico = this.checkDynamic && this.checkDynamic.checked;
+      const max = parseInt(tramo.querySelector('.input-dias-5x2').value) || 0;
+      const isSelected = btn.classList.contains('selected');
+      const currentCount = tramo.querySelectorAll('.turno-day-picker-button.selected').length;
+
+      // Si NO es dinámico, aplicamos la restricción del input días
+      if (!esDinamico && !isSelected && (max === 0 || currentCount >= max)) {
+          alert(max === 0 ? 'Defina N° DÍAS primero.' : `Máximo ${max} días permitidos.`);
+          return;
+      }
+      this.toggleDay(btn, !isSelected);
+      this.actualizarDisponibilidad(tramo.closest('.turno-5x2-container-item'));
+      horarioManager.actualizarResumen();
+  },
+
+  toggleDay: function(btn, state) {
+      const tramo = btn.closest('.turno-5x2-tramo-item');
+      const select = tramo.querySelector('.turno-day-select');
+      const opt = Array.from(select.options).find(o => o.value === btn.dataset.value);
+      
+      if(state) btn.classList.add('selected'); else btn.classList.remove('selected');
+      if(opt) opt.selected = state;
+  },
+
+  actualizarDisponibilidad: function(turnoItem) {
+      const allSelected = new Set();
+      turnoItem.querySelectorAll('.turno-day-picker-button.selected').forEach(b => allSelected.add(b.dataset.value));
+      
+      turnoItem.querySelectorAll('.turno-day-picker-button').forEach(btn => {
+         const val = btn.dataset.value;
+         const isSelf = btn.classList.contains('selected');
+         if (allSelected.has(val) && !isSelf) {
+             btn.disabled = true;
+             btn.classList.add('disabled-global');
+         } else {
+             btn.disabled = false;
+             btn.classList.remove('disabled-global');
+         }
+      });
+  }
+};
+</script>

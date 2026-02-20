@@ -1,0 +1,216 @@
+<script>
+// EXTENSIÓN: UI GETTERS BLOQUES
+Object.defineProperties(horarioManager.ui, {
+  bloquesContainer: { get: () => document.getElementById('modalBloquesContainer') },
+  btnAgregarTramo: { get: () => document.getElementById('btnAgregarTramo') },
+  check247: { get: () => document.getElementById('check247') },
+  check247Container: { get: () => document.getElementById('check247Container') },
+  checkFestivos: { get: () => document.getElementById('checkFestivos') },
+  checkFestivosContainer: { get: () => document.getElementById('checkFestivosContainer') },
+  checkMaxDias: { get: () => document.getElementById('checkMaxDias') },
+  inputMaxDias: { get: () => document.getElementById('inputMaxDias') },
+  checkMaxDiasContainer: { get: () => document.getElementById('checkMaxDiasContainer') }
+});
+
+const TEXTO_247 = "DISPONIBILIDAD 24/7 NO QUEDANDO SUJETO A HORARIO ESTABLECIDO SIN PERJUICIO DE ESTO, EL CUMPLIMIENTO DE SU FUNCIÓN SERA DE ACUERDO A PLANIFICACIÓN SEMANAL ENVIADA POR EL SUPERVISOR DEL PROGRAMA, QUIEN VELARÁ POR EL CUMPLIMIENTO DE LAS FUNCIONES ESTABLECIDAS.";
+
+// EXTENSIÓN: FUNCIONES BLOQUES
+horarioManager.gestionarVisibilidadBloques = function(jornada) {
+    // 1. RECLAMAR DOM ELEMENTS
+    const varContainer = this.ui.variableContainer;
+    const refNode = this.ui.bloquesContainer; 
+    
+    [this.ui.checkFestivosContainer, this.ui.checkMaxDiasContainer].forEach(el => {
+        if (el && el.parentNode !== varContainer) {
+             varContainer.insertBefore(el, refNode);
+        }
+    });
+
+    // 2. Visibilidad Normal
+    if (this.ui.variableContainer) this.ui.variableContainer.style.display = 'block';
+    if (this.ui.check247Container) this.ui.check247Container.style.display = 'block';
+
+    // Lógica Checks Parciales
+    const showParcialOpts = (jornada === 'TIEMPO PARCIAL');
+    if (this.ui.checkFestivosContainer) this.ui.checkFestivosContainer.style.display = showParcialOpts ? 'block' : 'none';
+    if (this.ui.checkMaxDiasContainer) this.ui.checkMaxDiasContainer.style.display = showParcialOpts ? 'block' : 'none';
+    
+    // Resetear checks si se ocultan
+    if (!showParcialOpts) {
+        if (this.ui.checkFestivos) this.ui.checkFestivos.checked = false;
+        if (this.ui.checkMaxDias) {
+            this.ui.checkMaxDias.checked = false;
+            this.toggleMaxDias(false);
+        }
+    }
+
+    // Inicialización limpia (sin bloques automáticos al abrir)
+    
+    if (this.ui.check247 && !this.ui.check247.checked) {
+       this.toggle247(false);
+    }
+};
+
+horarioManager.generarResumenBloques = function(jornada) {
+    if (this.ui.check247 && this.ui.check247.checked) {
+        return TEXTO_247;
+    }
+
+    let lineas = [];
+    let totalHorasSemana = 0;
+    const bloques = this.ui.bloquesContainer.querySelectorAll('.bloque-horario-item');
+    
+    bloques.forEach(b => {
+        const horas = parseFloat(b.querySelector('.input-horas').value) || 0;
+        const diaInicio = b.querySelector('.select-dia-inicio').value;
+        const diaFin = b.querySelector('.select-dia-fin').value;
+        const horaInicio = b.querySelector('.input-hora-inicio').value;
+        const horaFin = b.querySelector('.input-hora-fin').value;
+        
+        if (diaInicio && horaInicio && horaFin) {
+            let linea = horas > 0 ? `(${horas}hrs) ` : '';
+            linea += diaInicio;
+            if (diaFin && diaFin !== diaInicio) linea += ` - ${diaFin}`;
+            linea += ` ${horaInicio} - ${horaFin}`;
+            lineas.push(linea);
+            totalHorasSemana += horas;
+        }
+    });
+
+    this.totalHorasSemanaCache = totalHorasSemana;
+
+    let extras = '';
+    if (this.ui.checkFestivos && this.ui.checkFestivos.checked && this.ui.checkFestivosContainer.style.display !== 'none') {
+        extras += ' (incluyendo festivos)';
+    }
+    if (this.ui.checkMaxDias && this.ui.checkMaxDias.checked && this.ui.inputMaxDias.value) {
+        extras += ` (con un máximo de ${this.ui.inputMaxDias.value} días de trabajo)`;
+    }
+
+    if (totalHorasSemana > 0) {
+        return `TOTAL SEMANAL: ${parseFloat(totalHorasSemana.toFixed(2))} hrs${extras}\n` + lineas.join('\n');
+    }
+    return lineas.join('\n');
+};
+
+horarioManager.cargarHorarioBloques = function(horarioString, jornada) {
+    if (horarioString === TEXTO_247) {
+        if (this.ui.check247) {
+            this.ui.check247.checked = true;
+            this.toggle247(true);
+        }
+        return;
+    }
+
+    if (horarioString.includes('(incluyendo festivos)')) {
+        if (this.ui.checkFestivos) this.ui.checkFestivos.checked = true;
+    }
+    const matchMax = horarioString.match(/\(con un máximo de (\d+) días/);
+    if (matchMax && this.ui.checkMaxDias) {
+        this.ui.checkMaxDias.checked = true;
+        this.ui.inputMaxDias.value = matchMax[1];
+        this.toggleMaxDias(true);
+    }
+
+    const esNormal = horarioString.includes('HORARIO NORMAL'); 
+    // Si es carga inicial vacía, no hacemos nada (se mantiene limpio)
+    if (jornada === 'JORNADA COMPLETA' && (!horarioString || esNormal)) {
+        // No inicializar nada
+    } else {
+        this.ui.bloquesContainer.innerHTML = '';
+        const lineas = horarioString.split('\n').filter(l => l.trim() !== '' && !l.toUpperCase().startsWith('TOTAL SEMANAL'));
+        
+        lineas.forEach((linea) => {
+             // Usamos insertHelper vacío para parsear
+             this.insertarBloqueHelper('', '', '', '');
+             const bloque = this.ui.bloquesContainer.lastElementChild;
+             
+             const regex = /^(?:\((\d+\.?\d*)hrs\)\s*)?([A-ZÁÉÍÓÚÑ]+)(?:\s*-\s*([A-ZÁÉÍÓÚÑ]+))?\s*(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})/i;
+             const m = linea.match(regex);
+             if (m && bloque) {
+                 bloque.querySelector('.input-horas').value = m[1] || '';
+                 bloque.querySelector('.select-dia-inicio').value = m[2].toUpperCase();
+                 bloque.querySelector('.select-dia-fin').value = (m[3] || m[2]).toUpperCase();
+                 bloque.querySelector('.input-hora-inicio').value = m[4];
+                 bloque.querySelector('.input-hora-fin').value = m[5];
+             }
+        });
+    }
+};
+
+// --- Helpers Bloques ---
+horarioManager.toggle247 = function(isChecked) {
+    const els = this.ui.bloquesContainer.querySelectorAll('input, select, button');
+    els.forEach(el => el.disabled = isChecked);
+    if (this.ui.btnAgregarTramo) this.ui.btnAgregarTramo.style.display = isChecked ? 'none' : 'inline-block';
+    if (this.ui.checkFestivos) this.ui.checkFestivos.disabled = isChecked;
+    this.actualizarResumen();
+};
+
+horarioManager.toggleMaxDias = function(isChecked) {
+    this.ui.inputMaxDias.style.display = isChecked ? 'inline-block' : 'none';
+    if (!isChecked) this.ui.inputMaxDias.value = '';
+    this.actualizarResumen();
+};
+
+// --- FUNCIÓN AGREGAR TRAMO INTELIGENTE ---
+horarioManager.agregarBloque = function() {
+    const jornada = horarioManager.ui.jornadaSelect.value;
+    const esJornadaCompleta = (jornada === 'JORNADA COMPLETA');
+    const estaVacio = (this.ui.bloquesContainer.children.length === 0);
+
+    // Si es Jornada Completa y es la primera vez que agregan, lanzamos el template completo
+    if (esJornadaCompleta && estaVacio) {
+        this.insertarBloqueHelper('LUNES', 'JUEVES', '08:30', '17:30');
+        this.insertarBloqueHelper('VIERNES', 'VIERNES', '08:30', '16:30');
+    } else {
+        // En cualquier otro caso, agregamos una fila vacía
+        this.insertarBloqueHelper('', '', '', '');
+    }
+};
+
+// Helper para insertar y pre-llenar un bloque
+horarioManager.insertarBloqueHelper = function(diaIni, diaFin, horaIni, horaFin) {
+    const template = document.getElementById('template-bloque-horario');
+    const clone = template.content.cloneNode(true);
+    const bloque = clone.querySelector('.bloque-horario-item');
+    
+    // Pre-llenar si vienen datos
+    bloque.querySelector('.select-dia-inicio').value = diaIni;
+    bloque.querySelector('.select-dia-fin').value = diaFin;
+    bloque.querySelector('.input-hora-inicio').value = horaIni;
+    bloque.querySelector('.input-hora-fin').value = horaFin;
+
+    // Listeners
+    clone.querySelectorAll('select, input[type="time"]').forEach(el => {
+        el.addEventListener('change', () => this.calcularHorasBloque(bloque));
+    });
+    
+    this.ui.bloquesContainer.appendChild(clone);
+    
+    // Si venía con datos, calcular horas inmediatamente
+    if (diaIni && horaIni && horaFin) {
+        this.calcularHorasBloque(bloque);
+    }
+};
+
+horarioManager.inicializarBloques = function() {
+    // Función legacy (mantenida por compatibilidad si se llama externamente, pero redirige al nuevo método)
+    this.ui.bloquesContainer.innerHTML = '';
+    this.agregarBloque(); // Esto disparará la lógica inteligente
+};
+
+horarioManager.calcularHorasBloque = function(bloque) {
+    const diaInicio = bloque.querySelector('.select-dia-inicio').value;
+    const diaFin = bloque.querySelector('.select-dia-fin').value;
+    const hInicio = bloque.querySelector('.input-hora-inicio').value;
+    const hFin = bloque.querySelector('.input-hora-fin').value;
+    
+    if(diaInicio && hInicio && hFin) {
+        const dias = contarDiasSemana(diaInicio, diaFin || diaInicio);
+        const horasDia = calcularDiferenciaHoras(hInicio, hFin);
+        bloque.querySelector('.input-horas').value = parseFloat((dias * horasDia).toFixed(2));
+    }
+    this.actualizarResumen();
+};
+</script>

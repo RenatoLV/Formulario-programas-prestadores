@@ -1,0 +1,1718 @@
+<script>
+// =========================================================================
+// VARIABLES GLOBALES
+// =========================================================================
+let personnelRowCount = 0;
+let activityRowCount = 0;
+let availableProgramMonths = [];
+let autoSaveEnabled = true;
+let currentRowForHorario = null;
+let existingProgramsData = []; // Cache para los programas cargados
+const diasSemana = ["LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO", "DOMINGO"];
+
+// =========================================================================
+// LÓGICA DE PERSISTENCIA Y CARGA (LocalStorage)
+// =========================================================================
+
+function saveFormToLocalStorage() {
+  if (!autoSaveEnabled) return;
+  try {
+    const isAnexarChecked = document.getElementById('checkAnexar')?.checked || false;
+    let programNameVal = '';
+    
+    // Si es select2, obtener valor de select2, si no, del input
+    if (isAnexarChecked) {
+       programNameVal = $('#programName').val(); 
+    } else {
+       programNameVal = document.getElementById('programName').value;
+    }
+
+    const dataToSave = {
+      // 1. Campos simples
+      programType: document.getElementById('programType').value,
+      gestionArea: document.querySelector('input[name="areaGestion"]:checked')?.value || null,
+      responsibleDirection: $('#responsibleDirection').val(),
+      executingUnits: $('#executingUnits').val(),
+      programName: programNameVal, 
+      isAnnex: isAnexarChecked, // Guardamos el estado del checkbox
+      durationStart: document.getElementById('programDurationStart').value,
+      durationEnd: document.getElementById('programDurationEnd').value,
+      lugarRealizacion: document.getElementById('lugarRealizacion').value,
+      background: document.getElementById('background').value,
+      generalObjective: document.getElementById('generalObjective').value,
+      specificObjectives: document.getElementById('specificObjectives').value,
+      directBeneficiaries: document.getElementById('directBeneficiaries').value,
+      userEmail: document.getElementById('userEmail').value,
+      activities: [],
+      personnel: []
+    };
+
+    // Guardar Actividades
+    document.querySelectorAll('#activitiesTableBody tr').forEach(row => {
+      const name = row.querySelector('.activity-name').value;
+      const months = $(row).find('.activity-months').val();
+      if (name || (months && months.length > 0)) {
+        dataToSave.activities.push({ name, months });
+      }
+    });
+
+    // Guardar Personal
+    for (let i = 1; i <= personnelRowCount; i++) {
+      const rowElement = document.getElementById(`personnelRow${i}`);
+      if (rowElement) {
+        dataToSave.personnel.push({
+          run: document.getElementById(`run${i}`).value,
+          name: document.getElementById(`name${i}`).value,
+          birth: document.getElementById(`birth${i}`).value,
+          address: document.getElementById(`address${i}`).value,
+          salary: document.getElementById(`salary${i}`).value,
+          func: document.getElementById(`function${i}`).value,
+          workday: document.getElementById(`workday${i}`).value,
+          schedule: document.getElementById(`schedule${i}`).value,
+          fileName: document.getElementById(`fileName${i}`).textContent,
+          nameDisabled: document.getElementById(`name${i}`).disabled,
+          birthDisabled: document.getElementById(`birth${i}`).disabled,
+          addressDisabled: document.getElementById(`address${i}`).disabled,
+          functionDisabled: document.getElementById(`function${i}`).disabled,
+          salaryDisabled: document.getElementById(`salary${i}`).disabled,
+          salaryReadOnly: document.getElementById(`salary${i}`).readOnly,
+          fileButtonDisabled: document.getElementById(`button${i}`).disabled,
+          horarioButtonDisabled: document.getElementById(`btnHorario${i}`).disabled,
+          fileInputDisabled: document.getElementById(`file${i}`).disabled
+        });
+      }
+    }
+    localStorage.setItem('formularioProgramaComunitario', JSON.stringify(dataToSave));
+    console.log('Formulario guardado automáticamente.');
+  } catch (e) { console.error('Error al guardar en localStorage:', e); }
+}
+
+function loadFormFromLocalStorage() {
+  const savedDataJSON = localStorage.getItem('formularioProgramaComunitario');
+  if (!savedDataJSON) {
+    addPersonnelRow(); return;
+  }
+  try {
+    const data = JSON.parse(savedDataJSON);
+    
+    // 1. Restaurar Checkbox Anexo y Estado
+    if (data.isAnnex) {
+        const checkAnexar = document.getElementById('checkAnexar');
+        if (checkAnexar) {
+            checkAnexar.checked = true;
+            // Guardamos el valor pendiente en una variable global.
+            // initProgramSelect2 lo usará cuando tenga los datos listos.
+            window.pendingProgramValue = data.programName; 
+            toggleAnexarPrograma(checkAnexar);
+        }
+    } else {
+        document.getElementById('programName').value = data.programName || '';
+    }
+
+    // 2. Rellenar campos simples
+    document.getElementById('programType').value = data.programType || '';
+    if (data.gestionArea) {
+      const radio = document.querySelector(`input[name="areaGestion"][value="${data.gestionArea}"]`);
+      if (radio) radio.checked = true;
+    }
+
+    // === INICIO CORRECCIÓN FECHA ===
+    // Cargamos la fecha guardada
+    document.getElementById('programDurationStart').value = data.durationStart || '';
+    
+    // Si está en modo anexo, verificamos que la fecha cargada sea válida (>= hoy)
+    if (data.isAnnex) {
+         const today = new Date().toISOString().split('T')[0];
+         const dateInput = document.getElementById('programDurationStart');
+         // Si hay fecha y es anterior a hoy, la limpiamos para obligar a poner una nueva
+         if (dateInput.value && dateInput.value < today) {
+             dateInput.value = ''; 
+         }
+    }
+    // === FIN CORRECCIÓN FECHA ===
+
+    document.getElementById('programDurationEnd').value = data.durationEnd || '';
+    document.getElementById('lugarRealizacion').value = data.lugarRealizacion || '';
+    document.getElementById('background').value = data.background || '';
+    document.getElementById('generalObjective').value = data.generalObjective || '';
+    document.getElementById('specificObjectives').value = data.specificObjectives || '';
+    document.getElementById('directBeneficiaries').value = data.directBeneficiaries || '';
+    document.getElementById('userEmail').value = data.userEmail || '';
+
+    // 3. Rellenar Select2 Direcciones (Cascada)
+    if (data.responsibleDirection) {
+      $('#responsibleDirection').val(data.responsibleDirection).trigger('change');
+      setTimeout(() => {
+        if (data.executingUnits) $('#executingUnits').val(data.executingUnits).trigger('change');
+        // Importante: Si es anexo, volver a bloquear campos si es necesario
+        if(data.isAnnex && window.pendingProgramValue === null) { 
+            // Si ya se aplicó el programa, asegurarnos de que el bloqueo persista 
+            // (La función applyProgramData se encarga, pero esto es doble seguridad)
+        }
+        calculateTotals();
+        validateForm();
+        updateAddButtonState();
+      }, 500);
+    } else {
+       calculateTotals(); validateForm(); updateAddButtonState();
+    }
+    
+    // 4. Carga actividades
+    updateAvailableMonthsCache();
+    if (data.activities && data.activities.length > 0) {
+      data.activities.forEach(activity => {
+        addActivityRow();
+        const newRow = document.querySelector('#activitiesTableBody tr:last-child');
+        if (newRow) {
+          newRow.querySelector('.activity-name').value = activity.name || '';
+          $(newRow).find('.activity-months').val(activity.months);
+          // Visual Grid logic
+          const hiddenSelect = newRow.querySelector('.activity-months');
+          const visualGrid = newRow.querySelector('.month-picker-grid');
+          const selectedMonths = $(hiddenSelect).val();
+          visualGrid.querySelectorAll('.month-picker-button').forEach(button => {
+            if (selectedMonths.includes(button.dataset.value)) {
+              button.classList.add('selected');
+              const option = Array.from(hiddenSelect.options).find(o => o.value === button.dataset.value);
+              if (option) option.selected = true;
+            }
+          });
+        }
+      });
+    }
+
+    // 5. Carga Personal
+    document.getElementById('personnelTableBody').innerHTML = '';
+    personnelRowCount = 0;
+    if (data.personnel && data.personnel.length > 0) {
+        data.personnel.forEach(person => {
+            addPersonnelRow();
+            const i = personnelRowCount;
+            document.getElementById(`run${i}`).value = person.run || '';
+            document.getElementById(`name${i}`).value = person.name || '';
+            document.getElementById(`birth${i}`).value = person.birth || '';
+            document.getElementById(`address${i}`).value = person.address || '';
+            document.getElementById(`salary${i}`).value = person.salary || 0;
+            document.getElementById(`function${i}`).value = person.func || '';
+            document.getElementById(`workday${i}`).value = person.workday || '';
+            document.getElementById(`schedule${i}`).value = person.schedule || '';
+            document.getElementById(`fileName${i}`).textContent = person.fileName || '';
+             // Restaurar estados disabled/readonly
+             document.getElementById(`name${i}`).disabled = person.nameDisabled;
+             document.getElementById(`birth${i}`).disabled = person.birthDisabled;
+             document.getElementById(`address${i}`).disabled = person.addressDisabled;
+             document.getElementById(`function${i}`).disabled = person.functionDisabled;
+             document.getElementById(`salary${i}`).disabled = person.salaryDisabled;
+             document.getElementById(`salary${i}`).readOnly = person.salaryReadOnly;
+             document.getElementById(`button${i}`).disabled = person.fileButtonDisabled;
+             document.getElementById(`btnHorario${i}`).disabled = person.horarioButtonDisabled;
+             document.getElementById(`file${i}`).disabled = person.fileInputDisabled;
+        });
+    } else { addPersonnelRow(); }
+
+  } catch (e) {
+    console.error('Error load localStorage:', e);
+    localStorage.removeItem('formularioProgramaComunitario');
+    addPersonnelRow();
+  }
+}
+
+// =========================================================================
+// NUEVAS FUNCIONES PARA EL CHECKBOX Y SELECT2 (LOGICA ANEXAR)
+// =========================================================================
+
+// Inyectar CSS para arreglar el Select2 con texto largo
+function addSelect2CSS() {
+    const style = document.createElement('style');
+    style.innerHTML = `
+        /* Forzar altura flexible y texto envolvente */
+        .select2-container .select2-selection--single {
+            height: auto !important; 
+            min-height: 48px !important; 
+            padding: 8px !important;
+            display: flex !important;
+            align-items: center !important;
+        }
+        .select2-container .select2-selection--single .select2-selection__rendered {
+            white-space: normal !important; 
+            word-wrap: break-word !important;
+            text-overflow: clip !important;
+            line-height: 1.4 !important;
+            padding-right: 20px; 
+            display: block !important;
+            overflow: visible !important;
+        }
+        .select2-container--default .select2-selection--single .select2-selection__arrow {
+            height: 100% !important;
+            top: 0 !important;
+        }
+    `;
+    document.head.appendChild(style);
+}
+
+// Función auxiliar para seleccionar en Select2 por Texto
+function setSelect2ByText(selector, textToFind) {
+  if (!textToFind) return false;
+  const $select = $(selector);
+  let foundValue = null;
+  $select.find('option').each(function() {
+      if ($(this).text().trim().toUpperCase() === String(textToFind).trim().toUpperCase()) {
+          foundValue = $(this).val();
+          return false; 
+      }
+  });
+  if (foundValue) {
+      $select.val(foundValue).trigger('change');
+      return true; // Éxito
+  }
+  return false; // No encontrado
+}
+
+// Función centralizada para aplicar datos del programa y BLOQUEAR campos
+function applyProgramData(programData) {
+    if (!programData) return;
+
+    // 1. Mostrar Anexo Number
+    const anexoNumberSpan = document.getElementById('anexoNumber');
+    const anexoLabel = document.getElementById('anexoLabelContainer');
+    
+    // === CORRECCIÓN LÓGICA ANEXO ===
+    if(anexoNumberSpan) anexoNumberSpan.textContent = Math.max(1, programData.anexoNumber - 1);
+    
+    if(anexoLabel) anexoLabel.style.display = 'flex';
+    
+    // 2. Link a Drive
+    const driveBtn = document.getElementById('driveLinkBtn');
+    if(driveBtn) {
+        driveBtn.href = programData.data.urlCarpeta;
+        driveBtn.style.display = 'inline-block';
+    }
+    
+    // 3. Rellenar Textos (Antecedentes y Objetivos)
+    document.getElementById('background').value = programData.data.antecedentes;
+    document.getElementById('generalObjective').value = programData.data.objetivoGeneral;
+    document.getElementById('specificObjectives').value = programData.data.objetivosEspecificos;
+
+    // 4. RELLENAR Y BLOQUEAR BENEFICIARIOS
+    const benInput = document.getElementById('directBeneficiaries');
+    benInput.value = programData.data.beneficiarios;
+    benInput.readOnly = true;
+
+    // 5. RELLENAR Y BLOQUEAR ÁREA DE GESTIÓN (CORRECCIÓN "2" -> "02")
+    let areaVal = String(programData.data.areaGestion || '');
+    if (areaVal.length === 1 && /^\d$/.test(areaVal)) {
+        areaVal = "0" + areaVal;
+    }
+
+    const radios = document.querySelectorAll('input[name="areaGestion"]');
+    radios.forEach(r => {
+        // r.disabled = true; // YA NO SE BLOQUEA, SE PERMITE CAMBIAR
+        if (String(r.value) === areaVal) {
+            r.checked = true; // Marcar el correcto
+        }
+    });
+
+    // 6. RELLENAR Y BLOQUEAR DIRECCIÓN Y UNIDAD (Cascada)
+    const dirText = programData.data.direccion;
+    const unitText = programData.data.unidad;
+
+    // Intentar setear dirección. Si funciona, bloquear.
+    const dirFound = setSelect2ByText('#responsibleDirection', dirText);
+    if(dirFound) $('#responsibleDirection').prop('disabled', true);
+
+    // Esperar a que cargue la cascada
+    setTimeout(() => {
+            const unitFound = setSelect2ByText('#executingUnits', unitText);
+            
+            if (unitFound) {
+                // Si encontramos la unidad, la seleccionamos y bloqueamos
+                $('#executingUnits').prop('disabled', true);
+            } else {
+                // CORRECCIÓN BUG: Si NO se encuentra la unidad (por texto distinto),
+                // dejamos el campo HABILITADO para que el usuario lo seleccione manual.
+                console.warn("No se pudo autocompletar la unidad:", unitText);
+                $('#executingUnits').prop('disabled', false);
+            }
+            // Importante: Revalidar el formulario aquí, porque el valor de Unit acaba de cambiar
+            validateForm(); 
+
+    }, 800);
+
+    // 7. Validar fecha (asegurar)
+    const today = new Date().toISOString().split('T')[0];
+    const dateInput = document.getElementById('programDurationStart');
+    dateInput.min = today;
+    if (dateInput.value && dateInput.value < today) dateInput.value = '';
+    
+    validateForm();
+}
+
+function loadExistingProgramsData() {
+  google.script.run
+    .withSuccessHandler(function(programs) {
+      existingProgramsData = programs;
+      console.log("Programas cargados:", programs.length);
+      // Si el checkbox está marcado (por reload), reiniciamos el select2 ahora que hay datos
+      if(document.getElementById('checkAnexar') && document.getElementById('checkAnexar').checked) {
+          initProgramSelect2();
+      }
+    })
+    .withFailureHandler(function(e) {
+      console.error("Error al cargar programas existentes:", e);
+    })
+    .getProgramsForSelect();
+}
+
+function toggleAnexarPrograma(checkbox) {
+  const container = document.getElementById('programNameContainer');
+  const anexoLabel = document.getElementById('anexoLabelContainer');
+  const driveLinkBtn = document.getElementById('driveLinkBtn');
+  const startDateInput = document.getElementById('programDurationStart');
+
+  if (checkbox.checked) {
+    // === MODO ANEXAR ACTIVADO ===
+    container.innerHTML = '<select id="programName" required style="width: 100%; border-color: rgb(220, 53, 69);"></select>';
+    initProgramSelect2();
+    
+    // Restringir Fecha
+    const today = new Date().toISOString().split('T')[0];
+    startDateInput.min = today;
+    if (startDateInput.value && startDateInput.value < today) startDateInput.value = '';
+    
+  } else {
+    // === MODO ANEXAR DESACTIVADO ===
+    if ($('#programName').data('select2')) {
+        $('#programName').select2('destroy');
+    }
+    container.innerHTML = '<input type="text" id="programName" required style="border-color: rgb(220, 53, 69);">';
+    
+    // Ocultar extras
+    if(anexoLabel) anexoLabel.style.display = 'none';
+    if(driveLinkBtn) driveLinkBtn.style.display = 'none';
+    
+    // Restaurar fecha
+    const year = "2026";
+    startDateInput.min = `${year}-01-01`;
+    
+    // Limpiar campos y desbloquear
+    document.getElementById('background').value = '';
+    document.getElementById('generalObjective').value = '';
+    document.getElementById('specificObjectives').value = '';
+    document.getElementById('directBeneficiaries').value = '';
+    document.getElementById('directBeneficiaries').readOnly = false; 
+
+    // Desbloquear Área de Gestión
+    const radios = document.querySelectorAll('input[name="areaGestion"]');
+    radios.forEach(r => {
+        r.checked = false;
+        r.disabled = false;
+    });
+
+    // Desbloquear Dirección y Unidad
+    $('#responsibleDirection').val(null).trigger('change').prop('disabled', false);
+    $('#executingUnits').val(null).trigger('change').prop('disabled', false);
+    
+    validateForm();
+  }
+}
+
+function initProgramSelect2() {
+    const $select = $('#programName');
+    
+    // Usamos existingProgramsData si existe, si no, array vacío (se actualizará luego)
+    const dataForSelect = [{id: '', text: ''}].concat(existingProgramsData);
+    
+    // Destruir si existe para reiniciar data limpiamente
+    if ($select.hasClass("select2-hidden-accessible")) {
+        $select.select2('destroy');
+        $select.empty(); // Limpiar opciones viejas
+    }
+
+    $select.select2({
+        placeholder: "Busque el programa a anexar...",
+        data: dataForSelect,
+        width: '100%'
+    });
+    
+    // --- LÓGICA CRÍTICA DE RECUPERACIÓN (FIX F5) ---
+    // Si hay un valor pendiente Y tenemos datos cargados, lo aplicamos y bloqueamos campos.
+    if (window.pendingProgramValue && existingProgramsData.length > 0) {
+        
+        // Verificar si el valor pendiente realmente existe en los datos cargados
+        const exists = existingProgramsData.some(p => p.id === window.pendingProgramValue);
+        
+        if (exists) {
+            $select.val(window.pendingProgramValue).trigger('change.select2'); // Trigger interno
+            
+            // Buscar datos y APLICAR BLOQUEO MANUALMENTE
+            const programData = existingProgramsData.find(p => p.id === window.pendingProgramValue);
+            if (programData) {
+                applyProgramData(programData);
+                window.pendingProgramValue = null; // Ya lo usamos, limpiamos
+            }
+        }
+    }
+    // Si pendingProgramValue existe pero existingProgramsData está vacío,
+    // NO hacemos nada. Cuando loadExistingProgramsData termine, llamará a esta función de nuevo
+    // y entrará en el 'if' de arriba.
+    
+    // FIX DOBLE ALERTA: Desvincular eventos previos
+    $select.off('select2:select'); 
+    $select.off('select2:clear');
+
+    // EVENTO DE SELECCIÓN USUARIO
+    $select.on('select2:select', function(e) {
+        const selectedId = e.params.data.id;
+        const programData = existingProgramsData.find(p => p.id === selectedId);
+        
+        if (programData) {
+            applyProgramData(programData);
+            // Alerta solo si es interacción manual (podríamos chequear flags, pero está bien aquí)
+            alert("Por favor ingresar 2. DESCRIPCIÓN DE LAS ACTIVIDADES nuevamente revisar el documento anterior.");
+        }
+        validateForm();
+    });
+    
+    // Evento al limpiar selección
+    $select.on('select2:clear', function(e){
+         // Limpiar UI y desbloquear
+         document.getElementById('anexoLabelContainer').style.display = 'none';
+         document.getElementById('driveLinkBtn').style.display = 'none';
+         
+         document.getElementById('background').value = '';
+         document.getElementById('generalObjective').value = '';
+         document.getElementById('specificObjectives').value = '';
+         document.getElementById('directBeneficiaries').value = '';
+         document.getElementById('directBeneficiaries').readOnly = false; 
+
+         const radios = document.querySelectorAll('input[name="areaGestion"]');
+         radios.forEach(r => { r.checked = false; r.disabled = false; });
+
+         $('#responsibleDirection').val(null).trigger('change').prop('disabled', false);
+         $('#executingUnits').val(null).trigger('change').prop('disabled', false);
+
+         validateForm();
+    });
+}
+
+// =========================================================================
+// VALIDACIONES Y GESTIÓN DE TABLAS
+// =========================================================================
+function validateForm() {
+  const requiredFields = [
+    'programType', 'responsibleDirection', 'executingUnits', 'programName', 
+    'programDurationStart', 'programDurationEnd', 'background', 'generalObjective',
+    'specificObjectives', 'directBeneficiaries', 'lugarRealizacion'
+  ];
+  let isValid = true;
+  for (const fieldId of requiredFields) {
+    const field = document.getElementById(fieldId); 
+    const $field = $(field); 
+    let value = '';
+    if ($field.hasClass('select2-hidden-accessible') || $field.data('select2')) {
+        value = $field.val(); 
+    } else {
+        value = field ? field.value : '';
+    }
+    if (!value || (typeof value === 'string' && !value.trim())) {
+      isValid = false;
+      if (field) {
+        if ($field.data('select2')) {
+          $field.next('.select2-container').find('.select2-selection').css('border-color', '#dc3545');
+        } else {
+          field.style.borderColor = '#dc3545';
+        }
+      }
+    } else if (field) {
+      if ($field.data('select2')) {
+        $field.next('.select2-container').find('.select2-selection').css('border-color', '#e0e0e0');
+      } else {
+        field.style.borderColor = '#e0e0e0';
+      }
+    }
+  }
+  
+  const beneficiariesField = document.getElementById('directBeneficiaries');
+  if (beneficiariesField && beneficiariesField.value.trim() !== '') {
+    const hasNumber = /\d+/.test(beneficiariesField.value);
+    if (!hasNumber) {
+      isValid = false;
+      beneficiariesField.style.borderColor = '#dc3545';
+    } else {
+      beneficiariesField.style.borderColor = '#e0e0e0';
+    }
+  }
+  const userEmailInput = document.getElementById('userEmail');
+  if (userEmailInput && userEmailInput.value.trim() && !/^\S+@\S+\.\S+$/.test(userEmailInput.value.trim())) {
+    isValid = false;
+    userEmailInput.style.borderColor = '#dc3545';
+  }
+  const areaSeleccionada = document.querySelector('input[name="areaGestion"]:checked');
+  if (!areaSeleccionada) {
+    isValid = false;
+    document.querySelector('.area-gestion').style.border = '2px solid #dc3545';
+  } else {
+    document.querySelector('.area-gestion').style.border = 'none';
+  }
+  document.getElementById('submitBtn').disabled = !isValid;
+  return isValid;
+}
+
+function addPersonnelRow() {
+  personnelRowCount++;
+  const tableBody = document.getElementById('personnelTableBody');
+   
+  const rowHTML = `
+    <tr id="personnelRow${personnelRowCount}">
+       
+      <td class="col-run">
+        <div class="run-cell-container">
+          <input type="text" id="run${personnelRowCount}" placeholder="RUT" 
+                 data-last-searched-rut="" 
+                 onblur="fetchPersonnelData(this, ${personnelRowCount})" 
+                 oninput="if(this.value === '') resetPersonnelRow(${personnelRowCount})">
+           <button type="button" class="btn-remove-row" onclick="removePersonnelRow(${personnelRowCount})" title="Eliminar">✕</button>
+        </div>
+      </td>
+
+      <td class="loader-container">
+        <div class="loader" id="loader${personnelRowCount}"></div>
+        <input type="text" id="name${personnelRowCount}" placeholder="Nombre completo" disabled>
+      </td>
+
+      <td>
+        <input type="date" id="birth${personnelRowCount}" disabled>
+      </td>
+
+      <td>
+        <input type="text" id="address${personnelRowCount}" placeholder="Dirección" disabled>
+      </td>
+
+      <td>
+        <input type="number" id="salary${personnelRowCount}" placeholder="0" oninput="calculateTotals()" readonly disabled>
+      </td>
+
+      <td>
+        <div class="icon-cell-content">
+            <span id="fileName${personnelRowCount}" style="display:none;"></span>
+            <input type="file" id="file${personnelRowCount}" style="display: none;" onchange="handleFileChange(this, ${personnelRowCount})" disabled>
+            <button type="button" id="button${personnelRowCount}" class="btn btn-icon" onclick="document.getElementById('file${personnelRowCount}').click();" disabled title="Adjuntar Decreto">
+                📁
+            </button>
+        </div>
+      </td>
+    </tr>
+
+    <tr id="functionRow${personnelRowCount}" class="last-data-row">
+       
+      <td colspan="3">
+        <textarea id="function${personnelRowCount}" placeholder="Función o cargo..." rows="1" disabled></textarea>
+      </td>
+
+      <td>
+        <input type="text" id="workday${personnelRowCount}" placeholder="Jornada..." readonly disabled>
+      </td>
+
+      <td colspan="2">
+        <div class="icon-cell-content" style="justify-content: space-between;">
+            <input type="text" id="schedule${personnelRowCount}" placeholder="Horario..." readonly disabled style="width: 80%;">
+            <button type="button" class="btn btn-icon" id="btnHorario${personnelRowCount}" onclick="openHorarioModal(${personnelRowCount})" disabled title="Configurar">
+                ⚙️
+            </button>
+        </div>
+      </td>
+    </tr>
+  `;
+
+  tableBody.insertAdjacentHTML('beforeend', rowHTML);
+  updateAddButtonState();
+}
+
+function removePersonnelRow(rowNumber) {
+  // 1. Verificar si es la última fila
+  const allRows = document.querySelectorAll('#personnelTableBody tr[id^="personnelRow"]');
+  if (allRows.length === 1) {
+    alert("No se puede eliminar la última fila. Si no necesita agregar personal, simplemente deje los campos vacíos.");
+    return;
+  }
+
+  // 2. Confirmar con el usuario
+  if (!confirm("¿Está seguro de que desea eliminar a este funcionario de la lista?")) {
+    return; // No hacer nada si cancela
+  }
+
+  // 3. Encontrar ambas filas (la de datos y la de función)
+  const row1 = document.getElementById(`personnelRow${rowNumber}`);
+  const row2 = document.getElementById(`functionRow${rowNumber}`);
+
+  // 4. Eliminarlas del DOM
+  if (row1) row1.remove();
+  if (row2) row2.remove();
+
+  // 5. Recalcular los totales y actualizar estados
+  calculateTotals();
+  updateAddButtonState();
+  validateForm();
+}
+
+function addActivityRow() {
+  const tableBody = document.getElementById('activitiesTableBody');
+  const template = document.getElementById('template-activity-row');
+  const clone = template.content.cloneNode(true);
+  const programStart = document.getElementById('programDurationStart').value;
+  const programEnd = document.getElementById('programDurationEnd').value;
+  if (!programStart || !programEnd) {
+    alert("Por favor, primero defina las fechas de 'Duración (Desde)' y 'Duración (Hasta)' del programa.");
+    return;
+  }
+  const hiddenSelect = clone.querySelector('.activity-months');
+  const visualGrid = clone.querySelector('.month-picker-grid');
+  availableProgramMonths.forEach(month => {
+    const option = new Option(month, month, false, false);
+    hiddenSelect.add(option);
+    // 2b. Crea el botón para el grid visual
+    const button = document.createElement('div');
+    button.className = 'month-picker-button';
+    button.textContent = month;
+    button.dataset.value = month;
+    button.addEventListener('click', () => {
+      button.classList.toggle('selected');
+      option.selected = button.classList.contains('selected');
+      $(hiddenSelect).trigger('change');
+    });
+    visualGrid.appendChild(button);
+  });
+  tableBody.appendChild(clone);
+}
+
+// =========================================================================
+// CÁLCULOS Y TOTALES
+// =========================================================================
+
+function formatCurrency(number) {
+  return new Intl.NumberFormat('es-CL', {
+    style: 'currency',
+    currency: 'CLP'
+  }).format(number);
+}
+
+function calculateTotals() {
+    let totalMonthly = 0;
+
+    // 1. Sumar los sueldos brutos mensuales de la tabla
+    for (let i = 1; i <= personnelRowCount; i++) {
+        const salaryField = document.getElementById(`salary${i}`);
+        // Solo sumamos si el campo existe y no está vacío
+        if (salaryField) {
+            // Convertimos a float, si falla es 0
+            const val = parseFloat(salaryField.value) || 0;
+            totalMonthly += val;
+        }
+    }
+
+    // =========================================================
+    // CÁLCULO PROPORCIONAL (DINÁMICO SEGÚN FECHAS)
+    // =========================================================
+    // 2. Obtener fechas de inicio y fin para calcular el factor
+    const programStart = document.getElementById('programDurationStart').value;
+    const programEnd = document.getElementById('programDurationEnd').value;
+
+    // 3. Calcular el factor de meses (Ej: Feb a Dic = 11 meses)
+    const factorData = calcularFactorProporcional(programStart, programEnd);
+
+    // 4. Calcular Total Anual: Mensual * Factor
+    // Si no hay fechas válidas, el factor será 0 y el total 0.
+    const totalAnnual = Math.round(totalMonthly * factorData.factor);
+
+    // 2. Actualizar la vista con formato moneda
+    document.getElementById('totalMonthly').value = formatCurrency(totalMonthly);
+    
+    const totalAnnualInput = document.getElementById('totalAnnual');
+    totalAnnualInput.value = formatCurrency(totalAnnual);
+
+    // 3. SEGURIDAD: Bloquear el campo para que nadie lo cambie manualmente
+    // Se pone en readOnly pero NO disabled
+
+    // Debug opcional
+    console.log(`Cálculo Proporcional: Mensual ${totalMonthly} * Factor ${factorData.factor} = ${totalAnnual}`);
+}
+function calcularFactorProporcional(startDateStr, endDateStr) {
+    // Si faltan fechas, retornamos factor 0 para evitar NaN
+    if (!startDateStr || !endDateStr) return { factor: 0 };
+
+    const startParts = startDateStr.split('-').map(Number); // [YYYY, MM, DD]
+    const endParts = endDateStr.split('-').map(Number);     // [YYYY, MM, DD]
+
+    const startYear = startParts[0];
+    const startMonth = startParts[1];
+    
+    const endYear = endParts[0];
+    const endMonth = endParts[1];
+
+    // Validación básica: Inicio no puede ser mayor que Fin
+    if (startYear > endYear || (startYear === endYear && startMonth > endMonth)) {
+        return { factor: 0 };
+    }
+
+    // CÁLCULO DE MESES COMPLETOS (INCLUSIVO)
+    // Fórmula: (Diferencia Años * 12) + (Diferencia Meses) + 1
+    // Ejemplo: Feb (2) a Dic (12) -> (12 - 2) + 1 = 11 meses.
+    const mesesTotales = ((endYear - startYear) * 12) + (endMonth - startMonth) + 1;
+
+    return { 
+        factor: mesesTotales 
+    };
+}
+function calculateMonthsDifference(startDate, endDate) {
+  if (!startDate || !endDate) return 0;
+  try {
+    const startParts = startDate.split('-').map(Number);
+    const endParts = endDate.split('-').map(Number);
+    const start = new Date(Date.UTC(startParts[0], startParts[1] - 1, startParts[2]));
+    const end = new Date(Date.UTC(endParts[0], endParts[1] - 1, endParts[2]));
+    
+    if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+      return 0;
+    }
+    let yearDiff = end.getUTCFullYear() - start.getUTCFullYear();
+    let monthDiff = end.getUTCMonth() - start.getUTCMonth();
+    let totalMonths = (yearDiff * 12) + monthDiff;
+    return totalMonths >= 0 ? totalMonths + 1 : 0;
+  } catch (e) {
+    return 0;
+  }
+}
+
+// =========================================================================
+// FASE 2: REVISIÓN Y ENVÍO
+// =========================================================================
+
+function showPhase2() {
+  // 1. Validar campos generales obligatorios
+  if (!validateForm()) {
+    const beneficiariesField = document.getElementById('directBeneficiaries');
+    const hasNumber = /\d+/.test(beneficiariesField.value);
+    if (beneficiariesField.value.trim() !== '' && !hasNumber) {
+      alert('El campo "Beneficiarios Directos" debe contener un número cuantificable (Ej: "150 personas").');
+      beneficiariesField.focus();
+    } else {
+      alert('Hay errores en el formulario. Por favor, revise todos los campos obligatorios (*).');
+    }
+    return;
+  }
+
+  // === NUEVA VALIDACIÓN: FECHA MÍNIMA EN MODO ANEXO ===
+  const checkAnexar = document.getElementById('checkAnexar');
+  if (checkAnexar && checkAnexar.checked) {
+      const startDateVal = document.getElementById('programDurationStart').value;
+      if (startDateVal) {
+          // Obtener fecha actual en formato YYYY-MM-DD local
+          const now = new Date();
+          const year = now.getFullYear();
+          const month = String(now.getMonth() + 1).padStart(2, '0');
+          const day = String(now.getDate()).padStart(2, '0');
+          const todayStr = `${year}-${month}-${day}`;
+
+          if (startDateVal < todayStr) {
+              alert("LA FECHA DE INICIO DE FUNCIONES DEBE SER IGUAL O MAYOR A LA ACTUAL EN CASO DE NECESITAR SOPORTE COMUNICARSE CON: renato.alvarez@municoquimbo.cl");
+              return;
+          }
+      }
+  }
+  // ====================================================
+
+  // 2. Validar que haya al menos un funcionario
+  if (!hasAtLeastOnePerson()) {
+    alert('Debe agregar al menos un funcionario en la tabla de Recursos Humanos antes de continuar.');
+    return;
+  }
+
+  // 3. Validar que haya al menos una actividad
+  if (!hasAtLeastOneActivity()) {
+    alert('Debe agregar al menos una "Actividad" (con nombre y meses de ejecución).');
+    return;
+  }
+
+  // 4. Validar que TODOS los funcionarios tengan función
+  if (!allPersonnelFunctionsAreFilled()) {
+    alert('Error: Uno o más funcionarios no tienen una "Función" asignada.');
+    return;
+  }
+
+  // 5. Validar que TODOS los funcionarios tengan HORARIO
+  if (!allPersonnelSchedulesAreFilled()) {
+    alert('Error: Uno o más funcionarios no tienen un "Horario" asignado.');
+    return;
+  }
+
+  // 6. Validar que TODOS los funcionarios tengan DIRECCIÓN (NUEVO)
+  if (!allPersonnelAddressesAreFilled()) {
+    alert('Error: Uno o más funcionarios no tienen un "Domicilio" asignado. Por favor, complete la dirección particular.');
+    return;
+  }
+
+  document.getElementById('phase2Container').style.display = 'flex';
+}
+
+function hidePhase2() {
+  document.getElementById('phase2Container').style.display = 'none';
+}
+
+function validateChecklist() {
+  const checkboxes = document.querySelectorAll('#phase2Container input[type="checkbox"]');
+  const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+  document.getElementById('finalSubmitBtn').disabled = !allChecked;
+}
+
+function collectFormDataObject() {
+  const gestionAreaRadio = document.querySelector('input[name="areaGestion"]:checked');
+  const emailValue = document.getElementById('userEmail').value.trim();
+
+  // Lógica para nombre de programa (Anexo vs Nuevo)
+  const isAnexarChecked = document.getElementById('checkAnexar')?.checked || false;
+  let programNameBase = '';
+  let programNameFull = '';
+  
+  if (isAnexarChecked) {
+      // Si es Select2, .val() nos da el ID (que en este caso es el nombre)
+      const baseName = $('#programName').val(); 
+      // Obtener el número de anexo visible
+      const anexoNum = document.getElementById('anexoNumber').textContent;
+      
+      // Lógica crucial: Separar nombre limpio para la sheet y nombre completo para el doc
+      programNameBase = baseName;
+      programNameFull = `${baseName} - ANEXO ${anexoNum}`;
+  } else {
+      const val = document.getElementById('programName').value;
+      programNameBase = val;
+      programNameFull = val;
+  }
+
+  const formData = {
+    submissionId: document.getElementById('finalSubmitBtn').dataset.submissionId || generateUUID(),
+    programType: document.getElementById('programType').value,
+    gestionArea: gestionAreaRadio ? gestionAreaRadio.value : '',
+    responsibleDirection: $('#responsibleDirection').select2('data')[0] ? $('#responsibleDirection').select2('data')[0].text : '',
+    executingUnit: $('#executingUnits').select2('data')[0] ? $('#executingUnits').select2('data')[0].text : '',
+    programName: programNameBase, // Usamos el nombre BASE (limpio) para que guarde bien en Sheet y conteo
+    programNameFormatted: programNameFull, // NUEVO CAMPO: Usamos este nombre completo para el Documento
+    durationStart: document.getElementById('programDurationStart').value,
+    durationEnd: document.getElementById('programDurationEnd').value,
+    lugarRealizacion: document.getElementById('lugarRealizacion').value,
+    background: document.getElementById('background').value,
+    generalObjective: document.getElementById('generalObjective').value,
+    specificObjectives: document.getElementById('specificObjectives').value,
+    directBeneficiaries: document.getElementById('directBeneficiaries').value,
+    totalMonthly: document.getElementById('totalMonthly').value,
+    totalAnnual: document.getElementById('totalAnnual').value,
+    userEmail: emailValue,
+    cc: document.getElementById('centroCosto').value,
+    activities: [],
+    personnel: [],
+  };
+
+  document.getElementById('finalSubmitBtn').dataset.submissionId = formData.submissionId;
+
+  // Recolectar Actividades
+  document.querySelectorAll('#activitiesTableBody tr').forEach(row => {
+    const name = row.querySelector('.activity-name').value;
+    const months = $(row).find('.activity-months').val();
+    if (name && months && months.length > 0) {
+      formData.activities.push({ name, months });
+    }
+  });
+
+  // Recolectar Personal
+  for (let i = 1; i <= personnelRowCount; i++) {
+    const nameInput = document.getElementById(`name${i}`);
+    if (nameInput && nameInput.value.trim() !== '') {
+      const fileInput = document.getElementById(`file${i}`);
+      formData.personnel.push({
+        run: document.getElementById(`run${i}`).value,
+        name: nameInput.value,
+        birth: document.getElementById(`birth${i}`).value,
+        address: document.getElementById(`address${i}`).value,
+        salary: document.getElementById(`salary${i}`).value,
+        func: document.getElementById(`function${i}`).value,
+        workday: document.getElementById(`workday${i}`).value,
+        schedule: document.getElementById(`schedule${i}`).value,
+        fileName: fileInput.files.length > 0 ? fileInput.files[0].name : ''
+      });
+    }
+  }
+  return formData;
+}
+
+function collectAndSubmitForm() {
+  const userEmailInput = document.getElementById('userEmail');
+  const emailValue = userEmailInput.value.trim();
+  if (emailValue === '' || !/^\S+@\S+\.\S+$/.test(emailValue)) {
+    alert('Por favor, ingrese un correo válido.');
+    userEmailInput.style.borderColor = '#dc3545';
+    userEmailInput.focus();
+    return;
+  }
+  autoSaveEnabled = false;
+  const submitBtn = document.getElementById('finalSubmitBtn');
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'ENVIANDO...';
+
+  const formData = collectFormDataObject();
+
+  // Procesar Archivos
+  const filePromises = [];
+  for (let i = 1; i <= personnelRowCount; i++) {
+    const nameInput = document.getElementById(`name${i}`);
+    if (nameInput && nameInput.value.trim() !== '') {
+      const fileInput = document.getElementById(`file${i}`);
+      if (fileInput.files.length > 0) {
+        const file = fileInput.files[0];
+        const employeeName = nameInput.value.trim();
+        const promise = new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = e => resolve({
+            employeeName: employeeName,
+            fileName: file.name,
+            mimeType: file.type,
+            data: e.target.result.split(',')[1]
+          });
+          reader.onerror = e => reject(e);
+          reader.readAsDataURL(file);
+        });
+        filePromises.push(promise);
+      }
+    }
+  }
+
+  Promise.all(filePromises).then(files => {
+    formData.attachments = files;
+    sendDataToServer(formData, 3);
+  }).catch(error => {
+    alert('Error al procesar los archivos adjuntos.');
+    console.error(error);
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'CONFIRMAR Y ENVIAR';
+  });
+}
+
+function sendDataToServer(formData, retriesLeft) {
+  const submitBtn = document.getElementById('finalSubmitBtn');
+  const MAX_RETRIES = 3; 
+  let attempt = MAX_RETRIES - retriesLeft + 1;
+   
+  if (attempt > 1) {
+    submitBtn.textContent = `REINTENTANDO... (${attempt}/${MAX_RETRIES})`;
+  }
+
+  google.script.run
+    .withSuccessHandler(response => {
+      localStorage.removeItem('formularioProgramaComunitario'); 
+      document.getElementById('phase2Container').style.display = 'none';
+      const successOverlay = document.getElementById('successOverlay');
+      const successDocLink = document.getElementById('successDocLink');
+      
+      if (response && response.docUrl) { 
+        successDocLink.href = response.docUrl;
+        successDocLink.style.display = 'inline-block';
+        successDocLink.onclick = function() {
+              setTimeout(() => location.reload(), 1000);
+        }; 
+      } else {
+        successDocLink.style.display = 'none';
+      }
+      successOverlay.style.display = 'flex';
+    })
+    .withFailureHandler(error => {
+      if (retriesLeft > 1) {
+        let delay = (MAX_RETRIES - retriesLeft + 1) * 2000; 
+        setTimeout(() => {
+          sendDataToServer(formData, retriesLeft - 1);
+        }, delay);
+      } else {
+        alert(`Error al enviar el formulario: ${error.message}`);
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'CONFIRMAR Y ENVIAR';
+        autoSaveEnabled = true;
+      }
+    })
+    .processAndSaveForm(formData);
+}
+
+// =========================================================================
+// GESTIÓN DE MODAL HORARIO (PUENTE A MÓDULOS)
+// =========================================================================
+
+function openHorarioModal(rowNumber) {
+  currentRowForHorario = rowNumber;
+  const jornadaActual = document.getElementById(`workday${rowNumber}`).value;
+  const horarioActual = document.getElementById(`schedule${rowNumber}`).value;
+   
+  // Refrescar inputs de tallerista con fechas del programa
+  document.querySelectorAll('#modalTalleristaFilasContainer .tallerista-fila-item').forEach(filaElement => {
+    const mainStartDate = document.getElementById('programDurationStart').value;
+    const mainEndDate = document.getElementById('programDurationEnd').value;
+    const modalStartDateInput = filaElement.querySelector('.input-periodo-inicio');
+    const modalEndDateInput = filaElement.querySelector('.input-periodo-fin');
+    
+    if (mainStartDate) {
+      modalStartDateInput.min = mainStartDate;
+      modalEndDateInput.min = modalStartDateInput.value || mainStartDate;
+    } else {
+      modalStartDateInput.removeAttribute('min');
+      modalEndDateInput.removeAttribute('min');
+    }
+    if (mainEndDate) {
+      modalStartDateInput.max = mainEndDate;
+      modalEndDateInput.max = mainEndDate;
+    } else {
+      modalStartDateInput.removeAttribute('max');
+      modalEndDateInput.removeAttribute('max');
+    }
+  });
+
+  horarioManager.parsearYEstablecerHorario(horarioActual, jornadaActual);
+  document.getElementById('horarioModal').style.display = 'flex';
+}
+function activarCalculoDinamico() {
+    // 1. Escuchar cambios en las fechas
+    const startInput = document.getElementById('programDurationStart');
+    const endInput = document.getElementById('programDurationEnd');
+
+    ['input', 'change', 'blur'].forEach(evt => {
+        if(startInput) startInput.addEventListener(evt, calculateTotals);
+        if(endInput) endInput.addEventListener(evt, calculateTotals);
+    });
+
+    // 2. Escuchar cambios en salarios (se llama también dentro de addPersonnelRow pero reforzamos)
+    // Nota: Esto debería llamarse cada vez que se agrega una fila nueva también.
+    // La función addPersonnelRow ya tiene `oninput="calculateTotals()"`, así que está cubierto,
+    // pero aseguramos ejecución inicial.
+    calculateTotals();
+}
+function closeHorarioModal() {
+  document.getElementById('horarioModal').style.display = 'none';
+  currentRowForHorario = null;
+}
+
+function saveHorario() {
+  if (currentRowForHorario === null) return;
+
+  const jornada = horarioManager.ui.jornadaSelect.value;
+  const es247 = horarioManager.ui.check247 && horarioManager.ui.check247.checked;
+  // Acceso seguro al check dinámico (podría no existir en algunos modos)
+  const esDinamico = horarioManager.turno && horarioManager.turno.checkDynamic && horarioManager.turno.checkDynamic.checked;
+  const totalHoras = horarioManager.totalHorasSemanaCache;
+
+  // VALIDACIÓN DE 44 HORAS
+  // Solo validamos si es Jornada Completa y NO es 24/7
+  // O si es Turno Dinámico (ya se fuerza a 44, así que pasa la validación lógica interna, pero confirmamos aquí)
+  if (jornada === 'JORNADA COMPLETA' && !es247) {
+    const epsilon = 0.01;
+    if (totalHoras < 44 - epsilon) {
+       alert(`ERROR: Total horas (${totalHoras}) es menor a 44. Ajuste los tramos.`);
+       return;
+    }
+    if (totalHoras > 44 + epsilon) {
+       alert(`ERROR: Total horas (${totalHoras}) excede 44. Cambie a "POR TURNOS".`);
+       return;
+    }
+  }
+
+  // OBTENER VALOR FINAL
+  let horarioFinal = '';
+  if (jornada === 'SIN MARCAJE') {
+      horarioFinal = horarioManager.ui.sinMarcajeInput.value;
+  } else {
+      horarioFinal = horarioManager.ui.resumenTextarea.value;
+  }
+
+  document.getElementById(`workday${currentRowForHorario}`).value = jornada;
+  document.getElementById(`schedule${currentRowForHorario}`).value = horarioFinal;
+  closeHorarioModal();
+}
+
+// =========================================================================
+// UTILIDADES COMPARTIDAS
+// =========================================================================
+
+function calcularDiferenciaHoras(horaInicio, horaFin) {
+  if (!horaInicio || !horaFin) return 0;
+  try {
+    const [h1, m1] = horaInicio.split(':').map(Number);
+    const [h2, m2] = horaFin.split(':').map(Number);
+    const min1 = h1 * 60 + m1;
+    const min2 = h2 * 60 + m2;
+    let diff = 0;
+    if (min2 > min1) diff = min2 - min1; // Día
+    else if (min2 < min1) diff = (1440 - min1) + min2; // Noche
+    else return 0;
+    return diff / 60;
+  } catch (e) { return 0; }
+}
+
+function contarDiasSemana(diaInicio, diaFin) {
+  const s = diasSemana.indexOf(diaInicio);
+  const e = diasSemana.indexOf(diaFin);
+  if (s === -1 || e === -1 || e < s) return (diaInicio === diaFin && s !== -1) ? 1 : 0;
+  return e - s + 1;
+}
+
+function generateUUID() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+    var r = Math.random() * 16 | 0,
+      v = c == 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}
+
+function normalizeRut(rut) {
+  if (!rut) return '';
+  return String(rut).replace(/[.-]/g, "").toLowerCase();
+}
+
+function isRutDuplicated(rutToCheck, currentRowNumber) {
+  const normalizedRutToCheck = normalizeRut(rutToCheck);
+  for (let i = 1; i <= personnelRowCount; i++) {
+    if (i === currentRowNumber) {
+      continue;
+    }
+    const existingRutInput = document.getElementById(`run${i}`);
+    if (existingRutInput) {
+      const normalizedExistingRut = normalizeRut(existingRutInput.value);
+      if (normalizedExistingRut && normalizedExistingRut === normalizedRutToCheck) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+// =========================================================================
+// OTROS HELPERS Y BÚSQUEDA DE PERSONAL
+// =========================================================================
+
+function updateAddButtonState() {
+  const addButton = document.getElementById('addPersonnelBtn');
+  if (!addButton) return;
+  const allRows = document.querySelectorAll('#personnelTableBody tr[id^="personnelRow"]');
+  if (allRows.length === 0) {
+    addButton.disabled = false;
+    return;
+  }
+  const lastRow = allRows[allRows.length - 1];
+  const lastRunInput = lastRow.querySelector('input[id^="run"]');
+  addButton.disabled = !lastRunInput || lastRunInput.value.trim() === '';
+}
+
+function handleFileChange(fileInput, rowNumber) {
+  const salaryInput = document.getElementById(`salary${rowNumber}`);
+  const fileNameSpan = document.getElementById(`fileName${rowNumber}`);
+  if (fileInput.files.length > 0) {
+    salaryInput.readOnly = false; 
+    salaryInput.disabled = false; 
+    fileNameSpan.textContent = fileInput.files[0].name;
+    salaryInput.focus();
+  } else {
+    salaryInput.readOnly = true;
+    salaryInput.disabled = true;
+    fileNameSpan.textContent = '';
+  }
+}
+
+function hasAtLeastOnePerson() {
+  if (personnelRowCount === 0) return false;
+  for (let i = 1; i <= personnelRowCount; i++) {
+    const runInput = document.getElementById(`run${i}`);
+    const nameInput = document.getElementById(`name${i}`);
+    if (runInput && runInput.value.trim() !== '' && nameInput && nameInput.value.trim() !== '') {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasAtLeastOneActivity() {
+  const activityRows = document.querySelectorAll('#activitiesTableBody tr');
+  if (activityRows.length === 0) return false;
+  for (const row of activityRows) {
+    const nameInput = row.querySelector('.activity-name');
+    const monthsSelect = $(row).find('.activity-months');
+    if (nameInput && nameInput.value.trim() !== '' && monthsSelect && monthsSelect.val().length > 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function allPersonnelSchedulesAreFilled() {
+  if (personnelRowCount === 0) return false;
+  for (let i = 1; i <= personnelRowCount; i++) {
+    const nameInput = document.getElementById(`name${i}`);
+    const scheduleInput = document.getElementById(`schedule${i}`);
+    if (nameInput && nameInput.value.trim() !== '') {
+      if (!scheduleInput || scheduleInput.value.trim() === '') {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function allPersonnelFunctionsAreFilled() {
+  if (personnelRowCount === 0) return false;
+  for (let i = 1; i <= personnelRowCount; i++) {
+    const nameInput = document.getElementById(`name${i}`);
+    const functionInput = document.getElementById(`function${i}`);
+    if (nameInput && nameInput.value.trim() !== '') {
+      if (!functionInput || functionInput.value.trim() === '') {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function allPersonnelAddressesAreFilled() {
+  if (personnelRowCount === 0) return false;
+  for (let i = 1; i <= personnelRowCount; i++) {
+    const nameInput = document.getElementById(`name${i}`);
+    const addressInput = document.getElementById(`address${i}`);
+    // Si la persona tiene nombre, debe tener dirección
+    if (nameInput && nameInput.value.trim() !== '') {
+      if (!addressInput || addressInput.value.trim() === '') {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function formatarPeriodoJS(fechaInicioStr, fechaFinStr) {
+  if (!fechaInicioStr || !fechaFinStr) return '';
+  try {
+    const opcionesMes = { month: 'long' };
+    const locale = 'es-ES';
+    const fechaInicio = new Date(fechaInicioStr + 'T12:00:00Z');
+    const fechaFin = new Date(fechaFinStr + 'T12:00:00Z');
+    const mesInicio = fechaInicio.toLocaleDateString(locale, opcionesMes).toUpperCase();
+    const mesFin = fechaFin.toLocaleDateString(locale, opcionesMes).toUpperCase();
+    const anio = fechaFin.getUTCFullYear();
+
+    if (mesInicio === mesFin) {
+      return `${mesInicio} ${anio}`;
+    } else {
+      return `DE ${mesInicio} A ${mesFin} ${anio}`;
+    }
+  } catch (e) {
+    console.error("Error al formatear fecha en JS:", e);
+    return `${fechaInicioStr} al ${fechaFinStr}`;
+  }
+}
+
+function updateAvailableMonthsCache() {
+  const startDateInput = document.getElementById('programDurationStart');
+  const endDateInput = document.getElementById('programDurationEnd');
+  availableProgramMonths = []; 
+  if (startDateInput.value && endDateInput.value) {
+    const start = new Date(startDateInput.value + 'T12:00:00Z');
+    const end = new Date(endDateInput.value + 'T12:00:00Z');
+    let current = new Date(start.getTime());
+    while (current <= end) {
+      const monthYearString = current.toLocaleDateString('es-ES', {
+        month: 'long',
+        year: 'numeric'
+      }).toUpperCase();
+      availableProgramMonths.push(monthYearString);
+      current.setMonth(current.getMonth() + 1);
+    }
+  }
+  document.querySelectorAll('#activitiesTableBody tr').forEach(row => {
+    const hiddenSelect = row.querySelector('.activity-months');
+    const visualGrid = row.querySelector('.month-picker-grid');
+    if (!hiddenSelect || !visualGrid) return; 
+    const currentSelection = Array.from(hiddenSelect.options)
+      .filter(o => o.selected)
+      .map(o => o.value);
+    hiddenSelect.innerHTML = '';
+    visualGrid.innerHTML = '';
+    availableProgramMonths.forEach(month => {
+      const isSelected = currentSelection.includes(month);
+      const option = new Option(month, month, isSelected, isSelected);
+      hiddenSelect.add(option);
+      const button = document.createElement('div');
+      button.className = 'month-picker-button';
+      button.textContent = month;
+      button.dataset.value = month;
+      if (isSelected) {
+        button.classList.add('selected'); 
+      }
+      button.addEventListener('click', () => {
+        button.classList.toggle('selected');
+        option.selected = button.classList.contains('selected');
+        $(hiddenSelect).trigger('change');
+      });
+      visualGrid.appendChild(button);
+    });
+  });
+}
+
+function handlePeriodCheck(checkbox) {
+  const startInput = document.getElementById('programDurationStart');
+  const endInput = document.getElementById('programDurationEnd');
+  const checkAnual = document.getElementById('checkAnual');
+  const targetYear = 2026;
+
+  // VERIFICACIÓN LIMPIA: SOLO ANUAL
+  if (checkAnual.checked) {
+    startInput.value = `${targetYear}-01-01`; 
+    endInput.value = `${targetYear}-12-31`; 
+  } else {
+    startInput.value = '';
+    endInput.value = '';
+  }
+  startInput.dispatchEvent(new Event('change'));
+  endInput.dispatchEvent(new Event('change'));
+}
+
+function handleDocLinkClick() {
+  localStorage.removeItem('formularioProgramaComunitario');
+  const successDocLink = document.getElementById('successDocLink');
+  successDocLink.onclick = null;
+  successDocLink.style.opacity = '0.5';
+  successDocLink.textContent = 'DOCUMENTO ABIERTO';
+  setTimeout(() => {
+    location.reload(); 
+  }, 1000); 
+}
+
+function printPreview() {
+  window.print();
+}
+
+function showHtmlPreview(buttonElement) {
+  const originalText = buttonElement.textContent;
+  buttonElement.textContent = 'GENERANDO...';
+  buttonElement.disabled = true;
+  const data = collectFormDataObject();
+
+  google.script.run
+    .withSuccessHandler(response => {
+      if (response && response.docUrl) {
+        window.open(response.docUrl, '_blank');
+      } else {
+        alert('No se pudo obtener la URL de previsualización.');
+      }
+      buttonElement.textContent = originalText;
+      buttonElement.disabled = false;
+    })
+    .withFailureHandler(error => {
+      alert(`Error: ${error.message}`);
+      buttonElement.textContent = originalText;
+      buttonElement.disabled = false;
+    })
+    .createPreviewDocument(data); 
+}
+
+// =========================================================================
+// FETCH Y BÚSQUEDA DE DATOS
+// =========================================================================
+
+function fetchPersonnelData(element, rowNumber) {
+  const rut = element.value.trim();
+  const lastSearchedRut = element.dataset.lastSearchedRut || '';
+
+  if (isRutDuplicated(rut, rowNumber)) {
+    alert('Este RUT ya ha sido ingresado en la tabla.');
+    element.value = '';
+    element.focus();
+    return;
+  }
+  if (!rut || rut === lastSearchedRut) {
+    return;
+  }
+  element.dataset.lastSearchedRut = rut;
+  const loader = document.getElementById(`loader${rowNumber}`);
+  const runInput = document.getElementById(`run${rowNumber}`);
+  loader.style.display = 'block';
+  runInput.readOnly = true;
+
+  const endSearch = () => {
+    loader.style.display = 'none';
+    runInput.readOnly = false;
+  };
+
+  const handleFinalError = (error) => {
+    endSearch();
+    console.error("Error en búsqueda final: " + error);
+    alert("Error al conectar con el servidor.");
+    resetPersonnelRow(rowNumber);
+    updateAddButtonState();
+  };
+
+  const handleFinalResult = (data) => {
+    if (data) {
+      google.script.run
+        .withSuccessHandler(function (programName) {
+          endSearch();
+          if (programName) {
+            // ALERTA DE BLOQUEO POR DUPLICADO
+            const mensaje = `ALERTA:\nEl funcionario ya se encuentra registrado en el programa:\n\n"${programName}"\n\nNo es posible ingresarlo nuevamente. Por favor, comuníquese con el administrador para regularizar la situación.`;
+            alert(mensaje);
+             
+            resetPersonnelRow(rowNumber);
+            runInput.value = '';
+            element.dataset.lastSearchedRut = '';
+            updateAddButtonState();
+          } else {
+            populateFields(data, rowNumber);
+            document.getElementById(`button${rowNumber}`).disabled = false;
+            document.getElementById(`btnHorario${rowNumber}`).disabled = false;
+            document.getElementById(`file${rowNumber}`).disabled = false;
+            updateAddButtonState();
+          }
+        })
+        .withFailureHandler(function (error) {
+          console.error("Error validación RUT: ", error);
+          alert("Error al validar el RUT. Se cargarán los datos sin validación.");
+          endSearch();
+          populateFields(data, rowNumber);
+          document.getElementById(`button${rowNumber}`).disabled = false;
+          document.getElementById(`btnHorario${rowNumber}`).disabled = false;
+          document.getElementById(`file${rowNumber}`).disabled = false;
+          updateAddButtonState();
+        })
+        .checkExistingRegistration(data.run);
+
+    } else {
+      endSearch(); 
+      populateFields(null, rowNumber); 
+      resetPersonnelRow(rowNumber);
+      runInput.value = rut;
+      element.dataset.lastSearchedRut = rut;
+      updateAddButtonState();
+    }
+  };
+
+  google.script.run
+    .withSuccessHandler(function (data) {
+      if (data) {
+        handleFinalResult(data);
+      } else {
+        google.script.run
+          .withSuccessHandler(handleFinalResult)
+          .withFailureHandler(handleFinalError)
+          .getPersonnelDataFromBackupSheet(rut);
+      }
+    })
+    .withFailureHandler(function (error) {
+      google.script.run
+        .withSuccessHandler(handleFinalResult)
+        .withFailureHandler(handleFinalError)
+        .getPersonnelDataFromBackupSheet(rut);
+    })
+    .getPersonnelDataByRUT(rut);
+}
+
+function resetPersonnelRow(rowNumber) {
+  const fieldsToClear = ['name', 'birth', 'address', 'function', 'workday', 'schedule'];
+  fieldsToClear.forEach(id => {
+    const element = document.getElementById(id + rowNumber);
+    if (element) {
+      element.value = '';
+      element.disabled = true;
+    }
+  });
+  const salaryInput = document.getElementById(`salary${rowNumber}`);
+  if (salaryInput) {
+    salaryInput.value = 0;
+    salaryInput.readOnly = true;
+    salaryInput.disabled = true;
+  }
+  const fileNameSpan = document.getElementById(`fileName${rowNumber}`);
+  if (fileNameSpan) {
+    fileNameSpan.textContent = '';
+  }
+  document.getElementById(`button${rowNumber}`).disabled = true;
+  document.getElementById(`btnHorario${rowNumber}`).disabled = true;
+  document.getElementById(`file${rowNumber}`).disabled = true;
+  const runInput = document.getElementById(`run${rowNumber}`);
+  if (runInput) {
+    runInput.dataset.lastSearchedRut = ''; 
+  }
+  calculateTotals();
+  updateAddButtonState();
+}
+
+function populateFields(data, rowNumber) {
+  const nameInput = document.getElementById(`name${rowNumber}`);
+  const birthInput = document.getElementById(`birth${rowNumber}`);
+  const salaryInput = document.getElementById(`salary${rowNumber}`);
+  const addressInput = document.getElementById(`address${rowNumber}`);
+  const functionInput = document.getElementById(`function${rowNumber}`);
+  if (data) {
+    document.getElementById(`run${rowNumber}`).value = data.run || document.getElementById(`run${rowNumber}`).value;
+    nameInput.value = data.nombreCompleto || '';
+    birthInput.value = data.fechaNacimiento || '';
+    addressInput.value = data.direccion || '';
+    salaryInput.value = data.sueldo || 0;
+    functionInput.value = data.funcion || '';
+    document.getElementById(`workday${rowNumber}`).value = data.jornada || '';
+    document.getElementById(`schedule${rowNumber}`).value = data.horario || '';
+      
+    nameInput.disabled = true;
+    birthInput.disabled = true;
+    addressInput.disabled = false;
+    functionInput.disabled = false;
+  } else {
+    alert("RUT NO ENCONTRADO, FUNCIONARIO FUERA DE NOMINA");
+    [nameInput, birthInput, addressInput, functionInput, salaryInput,
+      document.getElementById(`workday${rowNumber}`),
+      document.getElementById(`schedule${rowNumber}`)
+    ].forEach(input => {
+      if (input) input.value = (input.type === 'number' ? 0 : '');
+    });
+    if (nameInput) nameInput.disabled = true;
+    if (birthInput) birthInput.disabled = true;
+    if (addressInput) addressInput.disabled = true; 
+    if (functionInput) functionInput.disabled = true;
+  }
+  salaryInput.readOnly = true;
+  salaryInput.disabled = true;
+  calculateTotals();
+}
+
+// =========================================================================
+// INICIALIZACIÓN Y CONFIGURACIÓN
+// =========================================================================
+
+function setupDateValidation() {
+  const startDateInput = document.getElementById('programDurationStart');
+  const endDateInput = document.getElementById('programDurationEnd');
+  const year = "2026";
+  startDateInput.min = `${year}-01-01`;
+  startDateInput.max = `${year}-12-31`;
+  endDateInput.min = `${year}-01-01`;
+  endDateInput.max = `${year}-12-31`;
+
+  startDateInput.addEventListener('change', () => {
+    if (startDateInput.value) {
+      endDateInput.min = startDateInput.value;
+    } else {
+      endDateInput.min = `${year}-01-01`;
+    }
+  });
+  endDateInput.addEventListener('change', () => {
+    if (endDateInput.value) {
+      startDateInput.max = endDateInput.value;
+    } else {
+      startDateInput.max = `${year}-12-31`;
+    }
+  });
+}
+
+function initializeCascadingSelects(data) {
+  const directionSelect = $('#responsibleDirection');
+  const unitSelect = $('#executingUnits');
+  const ccInput = $('#centroCosto');
+   
+  directionSelect.select2({
+    placeholder: "Seleccione...",
+    width: '100%',
+    data: data.direcciones
+  });
+  unitSelect.select2({
+    placeholder: "Seleccione...",
+    width: '100%'
+  });
+  directionSelect.on('change', function () {
+    const selectedDirectionId = $(this).val();
+    unitSelect.empty().trigger('change');
+    if (selectedDirectionId && data.unidades[selectedDirectionId]) {
+      ccInput.val(selectedDirectionId);
+      const unidades = data.unidades[selectedDirectionId];
+      unitSelect.select2({
+        placeholder: "Seleccione...",
+        width: '100%',
+        data: unidades
+      }).prop('disabled', false);
+    } else {
+      ccInput.val(selectedDirectionId || '');
+      unitSelect.prop('disabled', true);
+    }
+    unitSelect.prepend(new Option('', '', true, true)).trigger('change');
+  });
+  unitSelect.on('change', function () {
+    const selectedUnitId = $(this).val();
+    if (selectedUnitId) {
+      ccInput.val(selectedUnitId);
+    } else {
+      ccInput.val(directionSelect.val() || '');
+    }
+  });
+  directionSelect.val(null).trigger('change');
+}
+
+// =========================================================================
+// DOCUMENT READY
+// =========================================================================
+
+document.addEventListener('DOMContentLoaded', function () {
+   
+  const welcomeOverlay = document.getElementById('welcomeOverlay');
+   
+  // Temporizador 5 seg
+  const timerPromise = new Promise(resolve => setTimeout(resolve, 5000)); 
+   
+  // INYECTAR CSS CORRECCIÓN SELECT2
+  addSelect2CSS(); 
+
+  // Carga de datos
+  const loadPromise = new Promise(resolve => {
+    setupDateValidation();
+    // 1. Iniciar carga asíncrona de programas
+    loadExistingProgramsData();
+
+    // 2. Cargar diccionario y luego LocalStorage
+    google.script.run.withSuccessHandler(function (data) {
+      initializeCascadingSelects(data);
+      loadFormFromLocalStorage(); 
+      resolve(); 
+    }).withFailureHandler(function(error) {
+      console.error("Error al cargar diccionario:", error);
+      alert("Error al cargar datos iniciales. Es posible que los menús desplegables no funcionen. Recargue la página.");
+      resolve(); 
+    }).getDictionaryData();
+  });
+
+  Promise.all([loadPromise, timerPromise]).then(() => {
+    welcomeOverlay.classList.add('hidden');
+    setupDateValidation();
+  });
+
+  // Listeners de Validación
+  const inputs = document.querySelectorAll('input, textarea, select');
+  inputs.forEach(input => {
+    input.addEventListener('input', validateForm);
+    input.addEventListener('change', validateForm);
+  });
+
+  ['programDurationStart', 'programDurationEnd'].forEach(id => {
+    document.getElementById(id).addEventListener('change', () => {
+      calculateTotals();
+      updateAvailableMonthsCache();
+    });
+  });
+
+  // Listener para Checkboxes de Fase 2 (opcional si están presentes)
+  const checklistInputs = document.querySelectorAll('#phase2Container input[type="checkbox"]');
+  if(checklistInputs.length > 0){
+      checklistInputs.forEach(checkbox => {
+        checkbox.addEventListener('change', validateChecklist);
+      });
+  }
+
+  // Auto-guardado
+  setInterval(saveFormToLocalStorage, 20000); 
+
+}); 
+</script>
